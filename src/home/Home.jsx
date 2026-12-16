@@ -1,0 +1,122 @@
+import { useEffect, useState } from 'react'
+import { motion } from 'framer-motion'
+import { ARCS, LESSONS } from '../course'
+import { getCompleted } from '../lesson/progress'
+import './Home.css'
+
+const CITIES = ['Lisbon', 'Kyoto', 'Oslo', 'Lagos', 'Quito', 'Hanoi', 'Riga', 'Lima', 'Accra', 'Seoul', 'Porto', 'Dakar']
+
+// hero visual: a log that never stops being written to
+function LiveLog() {
+  const [recs, setRecs] = useState(() => Array.from({ length: 9 }, (_, i) => mk(i)))
+  function mk(i) { return { i, k: 10 + Math.floor(Math.random() * 90), v: CITIES[Math.floor(Math.random() * CITIES.length)] } }
+  useEffect(() => {
+    const id = setInterval(() => setRecs((r) => [...r.slice(-13), mk(r[r.length - 1].i + 1)]), 900)
+    return () => clearInterval(id)
+  }, [])
+  return (
+    <div className="livelog" aria-hidden>
+      <div className="ll-h mono"><span className="chip chip-amber">DISK</span> database.log <span className="ll-rec">● REC</span></div>
+      <div className="ll-body">
+        {recs.map((r, idx) => (
+          <motion.div key={r.i} className={`ll-rec-row mono ${idx === recs.length - 1 ? 'is-new' : ''}`} layout initial={{ opacity: 0, x: 40, filter: 'brightness(3)' }} animate={{ opacity: 1, x: 0, filter: 'brightness(1)' }} transition={{ type: 'spring', stiffness: 300, damping: 28 }}>
+            <span className="ll-off">{String(r.i * 9).padStart(5, '0')}</span>
+            <span><span className="ll-k">{r.k}</span><span className="ll-c">,</span>{r.v}</span>
+          </motion.div>
+        ))}
+        <div className="ll-eof mono"><span className="eof-caret" /> append →</div>
+      </div>
+    </div>
+  )
+}
+
+export default function Home({ onOpen }) {
+  const done = getCompleted()
+  const total = Object.keys(LESSONS).length
+  const fade = (d) => ({ initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, transition: { delay: d, duration: 0.7, ease: [0.2, 0.8, 0.2, 1] } })
+
+  return (
+    <div className="home">
+      <nav className="hnav">
+        <div className="brand"><span className="brand-mark" /> internals</div>
+        <div className="hnav-r mono">{done.length}/{total} lessons complete</div>
+      </nav>
+
+      <header className="hero">
+        <div className="hero-l">
+          <motion.div className="hero-eb mono" {...fade(0.05)}>An interactive course · 14 chapters · go at your own pace</motion.div>
+          <motion.h1 {...fade(0.15)}>Data systems,<br /><em>taken apart.</em></motion.h1>
+          <motion.p className="hero-p" {...fade(0.3)}>
+            Don't read 600 pages about databases. Build them, break them, and watch the data move.
+            Each lesson is a live system you poke until the idea clicks.
+          </motion.p>
+          <motion.div className="hero-cta" {...fade(0.45)}>
+            <button className="btn btn-primary" onClick={() => onOpen('simplest-db')}>Start: The simplest database →</button>
+            <span className="hero-note mono">~8 min · no setup</span>
+          </motion.div>
+        </div>
+        <motion.div className="hero-r" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.3, duration: 0.9 }}>
+          <LiveLog />
+        </motion.div>
+      </header>
+
+      <section className="map">
+        <div className="map-h">
+          <h2>The map</h2>
+          <p>Four arcs, from one machine to many to the ethics of it all. We're building it one lesson at a time, starting where the visuals are richest: <strong>storage engines</strong>.</p>
+        </div>
+        {ARCS.map((arc, ai) => (
+          <motion.div key={arc.id} className="arc" initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ duration: 0.6, delay: ai * 0.05 }}>
+            <div className="arc-side">
+              <div className="arc-num">{arc.id}</div>
+              <div className="arc-name">{arc.name}</div>
+              <div className="arc-tag mono">{arc.tag}</div>
+            </div>
+            <div className="arc-chapters">
+              {arc.chapters.map((ch) => {
+                const live = !!ch.lessons
+                return (
+                  <div key={ch.n} className={`ch ${live ? 'is-live' : ''}`}>
+                    <div className="ch-row">
+                      <span className="ch-n mono">{String(ch.n).padStart(2, '0')}</span>
+                      <div className="ch-main">
+                        <div className="ch-t">{ch.title}</div>
+                        <div className="ch-hook">{ch.hook}</div>
+                      </div>
+                      <span className={`pill mono ${live ? 'pill-live' : ''}`}>{live ? 'in progress' : 'soon'}</span>
+                    </div>
+                    {live && (
+                      <ol className="lessons">
+                        {ch.lessons.map((l) => {
+                          const ok = l.id && LESSONS[l.id]
+                          const isDone = ok && done.includes(l.id)
+                          return (
+                            <li key={l.num}>
+                              <button className={`lsn ${ok ? 'is-open' : ''} ${isDone ? 'is-done' : ''}`} disabled={!ok} onClick={() => ok && onOpen(l.id)}>
+                                <span className="lsn-n mono">{l.num}</span>
+                                <span className="lsn-t">{l.title}</span>
+                                <span className="lsn-s mono">{isDone ? '✓ review' : ok ? 'start →' : 'soon'}</span>
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ol>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </motion.div>
+        ))}
+      </section>
+
+      <footer className="credit">
+        <p>
+          Concepts follow the structure of <em>Designing Data-Intensive Applications</em> (2nd edition) by Martin Kleppmann and Chris Riccomini (O'Reilly, 2026).
+          This is an independent study companion, not affiliated with the authors or publisher. All explanations and visuals are original.
+          The book goes far deeper. Read it.
+        </p>
+      </footer>
+    </div>
+  )
+}

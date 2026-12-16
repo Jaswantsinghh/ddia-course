@@ -1,0 +1,381 @@
+// The live view of the simplest database: RAM (hash map) ↔ DISK (append-only log).
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { useDB } from '../sim/logdb'
+import './Stage.css'
+
+const CARD_LIMIT = 36 // above this many records the tape switches to dense (canvas) mode
+export const tapeLayout = { cols: 1, cell: 8, gap: 2, pad: 0 }
+
+/* ───────────── DISK: card mode ───────────── */
+function CardTape() {
+  const records = useDB((s) => s.records)
+  const op = useDB((s) => s.op)
+  const ram = useDB((s) => s.ram)
+
+  const stateOf = (r) => {
+    if (!op) return ''
+    if (op.type === 'scan' || op.type === 'scanDone') {
+      const cls = []
+      if (r.i < op.pos) cls.push('is-scanned')
+      if (op.type === 'scan' && r.i === op.pos) cls.push('is-beam')
+      if (r.key === op.key && r.i <= op.pos) cls.push('is-match')
+      if (op.type === 'scanDone' && r.i === op.lastMatch) cls.push('is-found')
+      if (op.type === 'scan' && r.i === op.lastMatch) cls.push('is-best')
+      return cls.join(' ')
+    }
+    if (op.type === 'jumpDone' && r.i === op.target) return 'is-found'
+    if (op.type === 'rebuild' && r.i <= op.pos) return 'is-indexed' + (r.i === op.pos ? ' is-beam' : '')
+    return ''
+  }
+
+  return (
+    <div className={`tape ${records.length <= 8 ? 'tape-lg' : records.length <= 20 ? 'tape-md' : ''} ${ram === 'wiped' ? 'is-shaken' : ''}`}>
+      <AnimatePresence initial={false}>
+        {records.map((r) => (
+          <motion.div
+            key={r.i}
+            data-rec={r.i}
+            layout
+            className={`rec ${stateOf(r)}`}
+            initial={{ opacity: 0, y: -34, scale: 0.6, filter: 'brightness(3)' }}
+            animate={{ opacity: 1, y: 0, scale: 1, filter: 'brightness(1)' }}
+            transition={{ type: 'spring', stiffness: 380, damping: 26 }}
+          >
+            <span className="rec-off">@{r.offset}</span>
+            <span className="rec-k">{r.key}</span>
+            <span className="rec-c">,</span>
+            <span className="rec-v">{r.value}</span>
+            <span className="rec-nl">\n</span>
+          </motion.div>
+        ))}
+      </AnimatePresence>
+      <motion.div layout className="eof" aria-hidden>
+        <span className="eof-caret" />
+        <span>EOF</span>
+      </motion.div>
+    </div>
+  )
+}
+
+/* ───────────── DISK: dense mode (canvas, thousands of records) ───────────── */
+function DenseTape() {
+  const wrap = useRef(null)
+  const cv = useRef(null)
+  const [size, setSize] = useState({ w: 600, h: 300 })
+
+  useEffect(() => {
+    const ro = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }))
+    ro.observe(wrap.current)
+    return () => ro.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const c = cv.current
+    const ctx = c.getContext('2d')
+    const dpr = Math.min(devicePixelRatio || 1, 2)
+    let raf
+    const draw = (t) => {
+      const { records, op, ram } = useDB.getState()
+      const n = records.length
+      const W = size.w, H = size.h
+      // choose a cell size so the whole file fits the panel
+      const gap = 2
+      let cell = 18
+      for (; cell > 3; cell--) {
+        const cols = Math.floor((W + gap) / (cell + gap))
+        if (Math.ceil(n / cols) * (cell + gap) <= H) break
+      }
+      const cols = Math.max(1, Math.floor((W + gap) / (cell + gap)))
+      Object.assign(tapeLayout, { cols, cell, gap })
+      c.width = W * dpr; c.height = H * dpr
+      c.style.width = W + 'px'; c.style.height = H + 'px'
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.clearRect(0, 0, W, H)
+
+      const now = performance.now()
+      const shake = op?.type === 'crash' ? Math.sin(now / 18) * 3 * Math.max(0, 1 - (Date.now() - op.t) / 700) : 0
+      const pulse = 0.5 + 0.5 * Math.sin(now / 160)
+
+      for (let i = 0; i < n; i++) {
+        const x = (i % cols) * (cell + gap) + shake
+        const y = Math.floor(i / cols) * (cell + gap)
+        let fill = 'rgba(42,74,122,0.55)'
+        // pouring-in animation for freshly bulk-loaded records
+        if (op?.type === 'bulk' && i >= op.from) {
+          const age = Date.now() - op.t - (i - op.from) * 0.55
+          if (age < 0) continue
+          if (age < 260) fill = `rgba(255,181,71,${0.35 + 0.65 * (1 - age / 260)})`
+        }
+        if (op && (op.type === 'scan' || op.type === 'scanDone')) {
+          if (i <= op.pos) fill = 'rgba(94,230,255,0.22)'
+          if (records[i].key === op.key && i <= op.pos) fill = 'rgba(255,181,71,0.85)'
+        }
+        if (op?.type === 'rebuild' && i <= op.pos) fill = 'rgba(167,139,250,0.45)'
+        if (ram === 'wiped') fill = 'rgba(42,74,122,0.35)'
+        ctx.fillStyle = fill
+        ctx.fillRect(x, y, cell, cell)
+      }
+      // beam
+      if (op && (op.type === 'scan' || op.type === 'rebuild')) {
+        const i = op.pos
+        const x = (i % cols) * (cell + gap), y = Math.floor(i / cols) * (cell + gap)
+        ctx.fillStyle = 'rgba(94,230,255,0.10)'
+        ctx.fillRect(0, y - 1, W, cell + 2)
+        ctx.shadowColor = op.type === 'scan' ? '#5ee6ff' : '#a78bfa'
+        ctx.shadowBlur = 14
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(x - 1, y - 1, cell + 2, cell + 2)
+        ctx.shadowBlur = 0
+      }
+      // found record
+      const found = op?.type === 'scanDone' ? op.lastMatch : op?.type === 'jumpDone' ? op.target : null
+      if (found != null) {
+        const x = (found % cols) * (cell + gap), y = Math.floor(found / cols) * (cell + gap)
+        ctx.shadowColor = '#5ee6ff'
+        ctx.shadowBlur = 10 + 14 * pulse
+        ctx.fillStyle = '#5ee6ff'
+        ctx.fillRect(x - 1, y - 1, cell + 2, cell + 2)
+        ctx.shadowBlur = 0
+        ctx.strokeStyle = `rgba(94,230,255,${0.6 * (1 - pulse)})`
+        ctx.strokeRect(x - 4 - pulse * 4, y - 4 - pulse * 4, cell + 8 + pulse * 8, cell + 8 + pulse * 8)
+      }
+      raf = requestAnimationFrame(draw)
+    }
+    raf = requestAnimationFrame(draw)
+    return () => cancelAnimationFrame(raf)
+  }, [size])
+
+  return (
+    <div ref={wrap} className="dense">
+      <canvas ref={cv} data-dense />
+    </div>
+  )
+}
+
+/* ───────────── RAM: the hash map ───────────── */
+function RamPanel() {
+  const index = useDB((s) => s.index)
+  const indexOn = useDB((s) => s.indexOn)
+  const ram = useDB((s) => s.ram)
+  const op = useDB((s) => s.op)
+  const records = useDB((s) => s.records)
+
+  const keys = Object.keys(index)
+  const rows = useMemo(() => {
+    const pri = [op?.key, '42', '7', '13', '99'].filter((k, i, a) => k && index[k] && a.indexOf(k) === i)
+    const recent = keys.filter((k) => !pri.includes(k)).sort((a, b) => index[b].i - index[a].i)
+    return [...pri, ...recent].slice(0, 7)
+  }, [index, op?.key]) // eslint-disable-line
+
+  const memKB = (keys.length * 48) / 1024
+
+  return (
+    <div className={`panel ram ram-${ram}`}>
+      <div className="panel-h">
+        <span className="chip chip-violet">RAM</span>
+        <span className="panel-t">hash map</span>
+        <span className="panel-sub">key → byte offset</span>
+      </div>
+      <div className="ram-body">
+        {ram === 'wiped' && (
+          <div className="ram-wiped">
+            <div className="static" />
+            <div className="ram-wiped-t">MEMORY LOST</div>
+            <div className="ram-wiped-s">the map lived only in RAM</div>
+          </div>
+        )}
+        {ram !== 'wiped' && !indexOn && <div className="ram-empty">empty — no index yet</div>}
+        {ram !== 'wiped' && indexOn && (
+          <>
+              {rows.map((k) => (
+                <motion.div
+                  key={k}
+                  data-ram-key={k}
+                  className={`ram-row ${(op?.type === 'jump' || op?.type === 'jumpDone') && op.key === k ? 'is-hot' : ''}`}
+                  initial={{ opacity: 0, x: -16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                >
+                  <span className="ram-k">{k}</span>
+                  <span className="ram-arrow">→</span>
+                  <span className="ram-v">byte {index[k].offset.toLocaleString()}</span>
+                </motion.div>
+              ))}
+            {keys.length > rows.length && <div className="ram-more">+ {(keys.length - rows.length).toLocaleString()} more keys</div>}
+            {(op?.type === 'jump' || op?.type === 'jumpDone') && !index[op.key] && (
+              <div className="ram-miss">no entry for “{op.key}”</div>
+            )}
+          </>
+        )}
+      </div>
+      <div className="ram-foot">
+        <div className="membar"><div style={{ width: `${Math.min(100, (keys.length / Math.max(records.length, 1)) * 100)}%` }} /></div>
+        <span>{keys.length.toLocaleString()} keys · ≈{memKB.toFixed(1)} KB</span>
+      </div>
+    </div>
+  )
+}
+
+/* ───────────── the laser: RAM row → exact record ───────────── */
+function Laser({ host }) {
+  const op = useDB((s) => s.op)
+  const [geo, setGeo] = useState(null)
+
+  useLayoutEffect(() => {
+    if (!op || (op.type !== 'jump' && op.type !== 'jumpDone') || op.target == null) {
+      if (op?.type !== 'jumpDone') setGeo(null)
+      return
+    }
+    const measure = () => {
+      const h = host.current?.getBoundingClientRect()
+      const from = host.current?.querySelector(`[data-ram-key="${op.key}"]`)?.getBoundingClientRect()
+      let to = host.current?.querySelector(`[data-rec="${op.target}"]`)?.getBoundingClientRect()
+      if (!to) {
+        const c = host.current?.querySelector('[data-dense]')?.getBoundingClientRect()
+        if (c) {
+          const { cols, cell, gap } = tapeLayout
+          const x = c.left + (op.target % cols) * (cell + gap) + cell / 2
+          const y = c.top + Math.floor(op.target / cols) * (cell + gap) + cell / 2
+          to = { left: x, top: y, width: 0, height: 0 }
+        }
+      }
+      if (!h || !from || !to) return setGeo(null)
+      setGeo({
+        x1: from.right - h.left, y1: from.top + from.height / 2 - h.top,
+        x2: to.left + to.width / 2 - h.left, y2: to.top + to.height / 2 - h.top,
+      })
+    }
+    measure()
+    const id = setTimeout(measure, 380) // after layout animations settle
+    return () => clearTimeout(id)
+  }, [op?.t, op?.type]) // eslint-disable-line
+
+  const showing = geo && op && (op.type === 'jump' || op.type === 'jumpDone')
+  const d = geo && `M ${geo.x1} ${geo.y1} C ${geo.x1 + 120} ${geo.y1}, ${geo.x2 - 40} ${geo.y2 - 120}, ${geo.x2} ${geo.y2}`
+  return (
+    <svg className="laser" aria-hidden>
+      <defs>
+        <filter id="lz" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="3" result="b" />
+          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+      </defs>
+      <AnimatePresence>
+        {showing && (
+          <motion.g key={op.t} initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.6 } }} filter="url(#lz)">
+            <motion.path d={d} fill="none" stroke="#5ee6ff" strokeWidth="2" strokeLinecap="round"
+              initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }} />
+            <motion.circle r="4" fill="#fff"
+              initial={{ offsetDistance: '0%' }} animate={{ offsetDistance: '100%' }}
+              style={{ offsetPath: `path("${d}")` }} transition={{ duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }} />
+            <circle cx={geo.x1} cy={geo.y1} r="3" fill="#a78bfa" />
+          </motion.g>
+        )}
+      </AnimatePresence>
+    </svg>
+  )
+}
+
+/* ───────────── meters ───────────── */
+function Meters() {
+  const n = useDB((s) => s.records.length)
+  const bytes = useDB((s) => s.bytes)
+  const lastRead = useDB((s) => s.lastRead)
+  const lastWrite = useDB((s) => s.lastWrite)
+  const op = useDB((s) => s.op)
+  const liveSteps = op?.type === 'scan' ? op.pos + 1 : null
+  const steps = liveSteps ?? lastRead?.steps
+  const scan = liveSteps != null || lastRead?.mode === 'scan'
+
+  return (
+    <div className="meters">
+      <div className="meter">
+        <div className="meter-l">on disk</div>
+        <div className="meter-n">{n.toLocaleString()}<small> records</small></div>
+        <div className="meter-s">{bytes < 2048 ? `${bytes} bytes` : `${(bytes / 1024).toFixed(1)} KB`}</div>
+      </div>
+      <div className={`meter ${steps == null ? '' : scan ? 'is-cost' : 'is-fast'}`}>
+        <div className="meter-l">last read touched</div>
+        <div className="meter-n">{steps == null ? '—' : steps.toLocaleString()}<small> {steps === 1 ? 'record' : 'records'}</small></div>
+        <div className="meter-bar"><div style={{ width: steps == null ? 0 : `${Math.max(1.5, (steps / Math.max(n, 1)) * 100)}%` }} /></div>
+      </div>
+      <div className={`meter ${lastWrite?.ops === 2 ? 'is-warn' : ''}`}>
+        <div className="meter-l">last write cost</div>
+        <div className="meter-n">{lastWrite ? lastWrite.ops : '—'}<small> {lastWrite?.ops === 2 ? 'ops' : 'op'}</small></div>
+        <div className="meter-s">{!lastWrite ? 'no writes yet' : lastWrite.ops === 2 ? 'append + update map' : 'append only'}</div>
+      </div>
+    </div>
+  )
+}
+
+/* ───────────── terminal ───────────── */
+function Terminal() {
+  const term = useDB((s) => s.term)
+  return (
+    <div className="term">
+      <div className="term-h"><i /><i /><i /><span>shell</span></div>
+      <div className="term-b">
+        {term.length === 0 && <div className="term-dim"># your commands will appear here</div>}
+        <AnimatePresence initial={false}>
+          {term.slice(-4).map((l) => (
+            <motion.div key={l.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="term-l">
+              <div><span className="term-p">$</span> {l.cmd}</div>
+              <div className={`term-o term-${l.tone}`}>{l.out}</div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+        <div><span className="term-p">$</span> <span className="term-caret" /></div>
+      </div>
+    </div>
+  )
+}
+
+export default function LogStage({ show = {} }) {
+  const host = useRef(null)
+  const n = useDB((s) => s.records.length)
+  const bytes = useDB((s) => s.bytes)
+  const busy = useDB((s) => s.busy)
+  const op = useDB((s) => s.op)
+
+  return (
+    <div className="stage" ref={host}>
+      <div className={`stage-top ${show.ram ? 'has-ram' : ''}`}>
+        <AnimatePresence>
+          {show.ram && (
+            <motion.div className="ram-wrap" initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }}>
+              <RamPanel />
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <motion.div layout className="panel disk">
+          <div className="panel-h">
+            <span className="chip chip-amber">DISK</span>
+            <span className="panel-t mono">database.log</span>
+            <span className="panel-sub">{n.toLocaleString()} lines · {bytes.toLocaleString()} bytes · append-only</span>
+            {busy && op?.type === 'scan' && <span className="scanning">scanning<b>…</b></span>}
+          </div>
+          <div className="disk-body">
+            {n === 0 && (
+              <div className="disk-empty">
+                <div className="de-file mono">
+                  <div className="de-row"><span className="de-ln">1</span><span className="eof-caret" /></div>
+                  {[2, 3, 4].map((l) => <div key={l} className="de-row is-ghost"><span className="de-ln">{l}</span><span className="de-bar" /></div>)}
+                </div>
+                <div className="de-t">An empty file.</div>
+                <div className="de-s mono">0 bytes · every write will land at the end</div>
+              </div>
+            )}
+            {n > 0 && (n <= CARD_LIMIT ? <CardTape /> : <DenseTape />)}
+          </div>
+        </motion.div>
+      </div>
+      {(show.meters || show.terminal) && (
+        <div className="stage-bottom">
+          {show.terminal && <Terminal />}
+          {show.meters && <Meters />}
+        </div>
+      )}
+      <Laser host={host} />
+    </div>
+  )
+}
