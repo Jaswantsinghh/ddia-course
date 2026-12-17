@@ -17,7 +17,7 @@ export const oltpOlap = {
       kind: 'info',
       eyebrow: 'Welcome',
       title: 'How this course works',
-      body: `This course follows the book *Designing Data-Intensive Applications*. Instead of reading about databases, you'll **poke at small live ones** and watch what happens.\n\nThe **left side** is the system: panels you can watch. Underneath it, a **shell** shows the commands you've run, and **meters** show the numbers that matter.\n\nThis **card** guides you. Buttons that start with \`$\` run something. When a step has a goal, its checkbox ticks once you've done it, and that unlocks **Continue**.\n\nOne idea runs through this whole first chapter: **every choice in data systems is a trade-off**. You win something and you pay for it somewhere else.`,
+      body: `This course follows the book *Designing Data-Intensive Applications*. Instead of reading about databases, you'll **poke at small live ones** and watch what happens.\n\nForgot what a part of the screen does? The **?** at the top right replays the quick tour.\n\nOne idea runs through this whole first chapter: **every choice in data systems is a trade-off**. You win something and you pay for it somewhere else.`,
       stage: { quiet: true },
       enter: (db) => db.reset(),
     },

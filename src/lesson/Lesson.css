@@ -148,3 +148,28 @@
   .tb-title, .back-t { display: none; }
   .card-title { font-size: 31px; }
 }
+
+/* ── help button + first-visit tour ── */
+.tb-help {
+  width: 26px; height: 26px; flex: none; border-radius: 50%; cursor: pointer;
+  background: none; border: 1px solid var(--line-2); color: var(--text-3);
+  font: 600 12px var(--f-mono); transition: border-color .2s, color .2s;
+}
+.tb-help:hover { color: var(--text); border-color: var(--line-3); }
+.tour { position: fixed; inset: 0; z-index: 50; }
+.tour-catch { position: absolute; inset: 0; }
+.tour-spot {
+  position: absolute; border-radius: var(--r); pointer-events: none;
+  box-shadow: 0 0 0 1px var(--cyan), 0 0 0 9999px color-mix(in srgb, var(--ink-0) 82%, transparent);
+}
+.tour-note {
+  position: absolute; z-index: 1; padding: 18px 20px 16px;
+  background: var(--ink-2); border: 1px solid var(--line-3); border-radius: var(--r);
+}
+.tour-n { font-size: 11px; color: var(--cyan); letter-spacing: .04em; }
+.tour-t { font-family: var(--f-display); font-weight: 400; font-size: 26px; line-height: 1.1; margin: 6px 0 8px; }
+.tour-b { margin: 0 0 16px; color: var(--text-2); font-size: 14px; line-height: 1.55; }
+.tour-f { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tour-nav { display: flex; gap: 8px; }
+.tour-skip { background: none; border: 0; padding: 0; cursor: pointer; color: var(--text-3); font-size: 12.5px; }
+.tour-skip:hover { color: var(--text-2); }

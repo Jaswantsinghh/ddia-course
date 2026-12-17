@@ -5,6 +5,8 @@ import { markComplete } from './progress'
 import { useHint } from './hint'
 import './Lesson.css'
 import Mark from '../home/Mark'
+import Tour from './Tour'
+import { tourSeen } from './tourSeen'
 
 /* tiny rich-text: **bold**, *italic*, `code`, blank line = paragraph, newline = break */
 export function Rich({ text }) {
@@ -41,6 +43,9 @@ function Burst() {
 
 export default function Lesson({ lesson, onExit, onNext, nextTitle }) {
   const [copied, setCopied] = useState(false)
+  const [tour, setTour] = useState(false)
+  // First visit: show the tour once the first card has settled.
+  useEffect(() => { if (tourSeen()) return; const t = setTimeout(() => setTour(true), 700); return () => clearTimeout(t) }, [])
   const share = () => {
     const url = `${location.origin}${location.pathname}?lesson=${lesson.id}`
     const text = `I just took apart "${lesson.title}" on Exploded View, a live simulation you poke instead of read:`
@@ -114,7 +119,9 @@ export default function Lesson({ lesson, onExit, onNext, nextTitle }) {
           ))}
         </div>
         <span className="tb-count mono">{String(idx + 1).padStart(2, '0')}/{String(total).padStart(2, '0')}</span>
+        <button className="tb-help" onClick={() => setTour(true)} aria-label="Show how this screen works" title="How this screen works">?</button>
       </header>
+      <Tour open={tour} onClose={() => setTour(false)} />
 
       <main className="lesson-main">
         <section className="lesson-stage">
