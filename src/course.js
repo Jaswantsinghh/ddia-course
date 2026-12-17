@@ -2,8 +2,16 @@
 import { simplestDb } from './lessons/simplestDb'
 import { lsmTree } from './lessons/lsmTree'
 import { bloomFilter } from './lessons/bloomFilter'
+import { oltpOlap } from './lessons/ch1OltpOlap'
+import { derivedData } from './lessons/ch1Derived'
+import { cloudVsSelf } from './lessons/ch1Cloud'
+import { oneOrMany } from './lessons/ch1Distributed'
+import { bTree } from './lessons/bTree'
+import { storageRace } from './lessons/storageRace'
+import { columnStorage } from './lessons/columnStorage'
+import { vectorIndex } from './lessons/vectorIndex'
 
-const ALL = [simplestDb, lsmTree, bloomFilter]
+const ALL = [oltpOlap, derivedData, cloudVsSelf, oneOrMany, simplestDb, lsmTree, bloomFilter, bTree, storageRace, columnStorage, vectorIndex]
 export const LESSONS = Object.fromEntries(ALL.map((l) => [l.id, l]))
 export const ORDER = ALL.map((l) => l.id)
 
@@ -11,7 +19,15 @@ export const ARCS = [
   {
     id: 'I', name: 'Foundations', tag: 'One machine, done well',
     chapters: [
-      { n: 1, title: 'Trade-offs in data architecture', hook: 'OLTP vs OLAP, cloud vs self-hosted, one node vs many' },
+      {
+        n: 1, title: 'Trade-offs in data architecture', hook: 'OLTP vs OLAP, cloud vs self-hosted, one node vs many',
+        lessons: [
+          { id: 'oltp-olap', num: '1.1', title: 'Two kinds of work' },
+          { id: 'derived-data', num: '1.2', title: 'The source of truth' },
+          { id: 'cloud-vs-self', num: '1.3', title: 'Cloud or your own servers?' },
+          { id: 'one-node-or-many', num: '1.4', title: 'One machine or many?' },
+        ],
+      },
       { n: 2, title: 'Nonfunctional requirements', hook: 'Latency percentiles, reliability, scalability, maintainability' },
       { n: 3, title: 'Data models & query languages', hook: 'Relational, document and graph models, plus how to ask them questions' },
       {
@@ -20,10 +36,10 @@ export const ARCS = [
           { id: 'simplest-db', num: '4.1', title: 'The simplest database' },
           { id: 'lsm-tree', num: '4.2', title: 'Sorted files & the LSM-tree' },
           { id: 'bloom-filter', num: '4.3', title: 'Bloom filters: skipping files you don’t need' },
-          { num: '4.4', title: 'B-trees: the page-based way' },
-          { num: '4.5', title: 'The race: LSM vs B-tree' },
-          { num: '4.6', title: 'Column storage for analytics' },
-          { num: '4.7', title: 'Vector indexes & semantic search' },
+          { id: 'b-tree', num: '4.4', title: 'B-trees: one page at a time' },
+          { id: 'storage-race', num: '4.5', title: 'The race: LSM vs B-tree' },
+          { id: 'column-storage', num: '4.6', title: 'Column stores: read only what you need' },
+          { id: 'vector-index', num: '4.7', title: 'Vector indexes & semantic search' },
         ],
       },
       { n: 5, title: 'Encoding & evolution', hook: 'JSON, Protobuf, Avro, and how schemas change without breaking things' },

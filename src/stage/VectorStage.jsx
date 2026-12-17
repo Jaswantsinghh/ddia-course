@@ -1,0 +1,328 @@
+// Stage for lesson 4.7: keyword search over an inverted index (mode 'text'), then a 2-D
+// "embedding space" (modes 'space' | 'ivf' | 'hnsw') with flat, IVF and HNSW nearest-neighbour search.
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  useVec, POINTS, GROUPS, CENTROIDS, CELL_OF, LAYERS, EDGES, voronoiCell, dist, DOCS, INVERTED, K,
+} from '../sim/vectors'
+import { Terminal } from './LogStage'
+import './Stage.css'
+import './VectorStage.css'
+
+const SX = 1.55 // stretch x so the square space fills a wide panel
+const X = (x) => x * SX
+const spring = { type: 'spring', stiffness: 200, damping: 24 }
+const CELLS = CENTROIDS.map((_, i) => voronoiCell(CENTROIDS, i))
+const GROUP_CENTERS = Object.keys(GROUPS).map((g) => {
+  const ps = POINTS.filter((p) => p.g === g)
+  return { g, x: ps.reduce((a, p) => a + p.x, 0) / ps.length, y: Math.min(...ps.map((p) => p.y)) - 6 }
+})
+
+/* ───────────── keyword search ───────────── */
+function TextView() {
+  const op = useVec((s) => s.op)
+  const kw = op && (op.type === 'kw' || op.type === 'kwDone') ? op : null
+  const activeTerms = kw ? kw.terms.slice(0, kw.ti + 1) : []
+  const result = op?.type === 'kwDone' ? op.result : null
+  return (
+    <div className="vec-top vec-text">
+      <div className="panel disk vec-docs">
+        <div className="panel-h"><span className="chip chip-amber">DOCS</span><span className="panel-t">help-centre pages</span><span className="panel-sub">{DOCS.length} documents</span></div>
+        <div className="vec-docs-body">
+          {DOCS.map((d, i) => {
+            const words = d.split(' ')
+            const isHit = result?.includes(i)
+            const inSome = kw && kw.lists.some((l) => l.includes(i))
+            return (
+              <div key={i} className={`vec-doc ${isHit ? 'is-hit' : inSome ? 'is-touched' : ''} ${result && result.length === 0 && i === 1 && kw.text.includes('account') ? 'is-wanted' : ''}`}>
+                <span className="vec-doc-id mono">#{i}</span>
+                <span className="vec-doc-t">
+                  {words.map((w, j) => {
+                    const t = w.toLowerCase().replace(/\W/g, '')
+                    return <span key={j} className={activeTerms.includes(t) ? 'vec-w-hit' : ''}>{w} </span>
+                  })}
+                </span>
+                {result && result.length === 0 && i === 1 && kw.text.includes('account') && <span className="vec-doc-tag mono">What they meant</span>}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+      <div className="panel vec-inv">
+        <div className="panel-h"><span className="chip chip-cyan">INDEX</span><span className="panel-t">inverted index</span><span className="panel-sub">word → sorted list of pages</span></div>
+        <div className="vec-inv-body">
+          {INVERTED.map(([t, list]) => {
+            const ti = kw ? kw.terms.indexOf(t) : -1
+            const on = ti >= 0 && ti <= kw.ti
+            const cur = on && op.type === 'kw' && ti === kw.ti
+            return (
+              <div key={t} className={`vec-post ${on ? 'is-on' : ''} ${cur ? 'is-cur' : ''}`}>
+                <span className="vec-post-t mono">{t}</span>
+                <span className="vec-post-l">{list.map((d) => <b key={d} className="mono">{d}</b>)}</span>
+              </div>
+            )
+          })}
+          {kw && kw.terms.filter((t) => !INVERTED.some(([x]) => x === t)).map((t) => (
+            <div key={'x' + t} className="vec-post is-none"><span className="vec-post-t mono">{t}</span><span className="vec-post-l mono">not in any page</span></div>
+          ))}
+        </div>
+        <AnimatePresence>
+          {result && (
+            <motion.div className={`vec-and mono ${result.length ? 'is-ok' : 'is-miss'}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+              {kw.lists.map((l, i) => <span key={i}>[{l.join(', ')}]</span>).reduce((a, b, i) => [...a, <em key={'a' + i}>AND</em>, b], []).slice(1)}
+              <strong>= [{result.join(', ')}]</strong>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  )
+}
+
+/* ───────────── the embedding map ───────────── */
+function SpaceMap({ mode }) {
+  const s = useVec()
+  const { q, op, built, cents } = s
+  const showCells = mode === 'ivf' && built
+  const layer = mode === 'hnsw' ? (op?.type === 'hnsw' ? op.trace[op.step].layer : op?.type === 'result' && op.method === 'hnsw' ? 0 : 2) : null
+
+  // per-point state
+  const probes = op?.probes || (op?.type === 'result' && op.method === 'ivf' ? op.probes : null)
+  const bestIds = op?.best || (op?.type === 'result' ? op.ids : [])
+  const missed = op?.type === 'result' ? op.missed : []
+  const hnswTrail = op?.type === 'hnsw' ? op.trace.slice(0, op.step + 1) : op?.type === 'result' && op.trace ? op.trace : null
+  const hnswCur = hnswTrail ? hnswTrail[hnswTrail.length - 1] : null
+  const pState = (p) => {
+    const c = []
+    if (mode === 'hnsw' && layer != null && !LAYERS[layer].includes(p.id)) c.push('is-off')
+    if (probes && mode === 'ivf' && !probes.includes(CELL_OF[p.id])) c.push('is-off')
+    if (op?.type === 'stripe') c.push(op.cands.includes(p.id) ? 'is-cand' : 'is-off')
+    if (op?.type === 'flat' && p.id <= op.i) c.push('is-checked')
+    if (op?.type === 'ivfScan' && p.id === op.i) c.push('is-cur')
+    if (op?.type === 'flat' && p.id === op.i) c.push('is-cur')
+    if (bestIds.includes(p.id) && op?.type !== 'stripe') c.push('is-best')
+    if (missed.includes(p.id)) c.push('is-missed')
+    return c.join(' ')
+  }
+
+  const curLine = op?.type === 'flat' ? POINTS[op.i] : op?.type === 'ivfScan' ? POINTS[op.i] : null
+  const centLine = op?.type === 'ivfCent' ? CENTROIDS[op.c] : null
+  const showLines = q && op?.type !== 'stripe' && op?.type !== 'place' && !(mode === 'hnsw' && op?.type === 'hnsw')
+
+  return (
+    <svg className="vec-map" viewBox={`-6 -6 ${X(100) + 12} 112`} preserveAspectRatio="xMidYMid meet">
+      {/* faint grid */}
+      {Array.from({ length: 11 }, (_, i) => (
+        <g key={i} className="vec-grid">
+          <line x1={X(i * 10)} y1={0} x2={X(i * 10)} y2={100} />
+          <line x1={0} y1={i * 10} x2={X(100)} y2={i * 10} />
+        </g>
+      ))}
+
+      {/* IVF cells */}
+      {showCells && CELLS.map((poly, i) => {
+        const on = probes?.includes(i)
+        return (
+          <polygon key={i} className={`vec-cell ${on ? 'is-probe' : ''} ${op?.type === 'ivfCent' && op.c === i ? 'is-cmp' : ''}`}
+            points={poly.map(([x, y]) => `${X(x)},${y}`).join(' ')} />
+        )
+      })}
+
+      {/* group labels */}
+      {GROUP_CENTERS.map((c) => (
+        <text key={c.g} className="vec-glabel" x={X(c.x)} y={c.y}>{GROUPS[c.g].label[0].toUpperCase() + GROUPS[c.g].label.slice(1)}</text>
+      ))}
+
+      {/* 1-D index stripe */}
+      <AnimatePresence>
+        {op?.type === 'stripe' && (
+          <motion.rect key="stripe" className="vec-stripe" x={X(op.x0)} y={-4} width={X(op.x1) - X(op.x0)} height={108}
+            initial={{ opacity: 0, scaleY: 0 }} animate={{ opacity: 1, scaleY: 1 }} exit={{ opacity: 0 }} style={{ transformOrigin: 'center' }} />
+        )}
+      </AnimatePresence>
+
+      {/* HNSW edges for the current layer */}
+      {mode === 'hnsw' && layer != null && EDGES[layer].map(([a, b], i) => (
+        <line key={layer + '-' + i} className={`vec-edge vec-edge-l${layer}`} x1={X(POINTS[a].x)} y1={POINTS[a].y} x2={X(POINTS[b].x)} y2={POINTS[b].y} />
+      ))}
+
+      {/* distance lines */}
+      {showLines && centLine && <line className="vec-dline is-cent" x1={X(q.x)} y1={q.y} x2={X(centLine.x)} y2={centLine.y} />}
+      {showLines && curLine && <line className="vec-dline is-cur" x1={X(q.x)} y1={q.y} x2={X(curLine.x)} y2={curLine.y} />}
+      {showLines && bestIds.map((id) => (
+        <line key={'b' + id} className="vec-dline is-best" x1={X(q.x)} y1={q.y} x2={X(POINTS[id].x)} y2={POINTS[id].y} />
+      ))}
+      {showLines && missed.map((id) => (
+        <line key={'m' + id} className="vec-dline is-missed" x1={X(q.x)} y1={q.y} x2={X(POINTS[id].x)} y2={POINTS[id].y} />
+      ))}
+
+      {/* HNSW hop trail */}
+      {mode === 'hnsw' && hnswTrail && (
+        <polyline className="vec-trail" points={hnswTrail.map((t) => `${X(POINTS[t.node].x)},${POINTS[t.node].y}`).join(' ')} />
+      )}
+
+      {/* points */}
+      {POINTS.map((p) => (
+        <g key={p.id} className={`vec-pt ${pState(p)}`}>
+          <circle cx={X(p.x)} cy={p.y} r={1.25} />
+          <text x={X(p.x) + 2.2} y={p.y + 1}>{p.w}</text>
+        </g>
+      ))}
+
+      {/* HNSW current node */}
+      {mode === 'hnsw' && hnswCur && (
+        <motion.circle className="vec-hop" r={3.4} initial={false}
+          animate={{ cx: X(POINTS[hnswCur.node].x), cy: POINTS[hnswCur.node].y }} transition={spring} />
+      )}
+
+      {/* centroids */}
+      {mode === 'ivf' && cents && cents.map((c, i) => (
+        <motion.g key={i} className={`vec-cent ${probes?.includes(i) ? 'is-probe' : ''}`} initial={false}
+          animate={{ x: X(c.x), y: c.y }} transition={{ type: 'spring', stiffness: 90, damping: 16 }}>
+          <rect x={-1.7} y={-1.7} width={3.4} height={3.4} transform="rotate(45)" />
+        </motion.g>
+      ))}
+
+      {/* the query */}
+      <AnimatePresence>
+        {q && (
+          <motion.g key={q.label} className="vec-q" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            transition={{ duration: 0.6 }}>
+            <motion.circle className="vec-q-drop" cx={X(q.x)} cy={q.y} initial={{ r: 22, opacity: 0.9 }} animate={{ r: 2.6, opacity: 0 }} transition={{ duration: 0.9, ease: [0.2, 0.8, 0.2, 1] }} />
+            <circle className="vec-q-ring" cx={X(q.x)} cy={q.y} r={2.6} />
+            <circle className="vec-q-dot" cx={X(q.x)} cy={q.y} r={1.2} />
+            <text className="vec-q-t" x={X(q.x)} y={q.y - 4}>“{q.label}”</text>
+          </motion.g>
+        )}
+      </AnimatePresence>
+    </svg>
+  )
+}
+
+function SidePanel({ mode }) {
+  const { q, op, last, built } = useVec()
+  const layerNow = op?.type === 'hnsw' ? op.trace[op.step].layer : null
+  return (
+    <div className="panel vec-side">
+      <div className="panel-h"><span className="chip chip-cyan">RESULT</span><span className="panel-t">nearest {K}</span></div>
+      <div className="vec-side-body">
+        {mode === 'hnsw' && (
+          <div className="vec-ladder">
+            {[2, 1, 0].map((l) => (
+              <div key={l} className={`vec-rung ${layerNow === l ? 'is-on' : ''} ${layerNow != null && l > layerNow ? 'is-past' : ''}`}>
+                <span className="mono">L{l}</span>
+                <i style={{ width: `${(LAYERS[l].length / LAYERS[0].length) * 100}%` }} />
+                <em className="mono">{LAYERS[l].length} nodes</em>
+              </div>
+            ))}
+            <div className="vec-ladder-n mono">Start at the top; drop a layer when no neighbour is closer</div>
+          </div>
+        )}
+        {mode === 'ivf' && (
+          <div className="vec-ivfinfo mono">
+            {built ? <>6 cells · each vector filed under its nearest <span className="vec-diamond">◆</span> centroid (a group’s centre point)</> : 'Index not built yet'}
+          </div>
+        )}
+        {!q && <div className="vec-empty mono">No query yet</div>}
+        {q && !last && <div className="vec-empty mono">Query: “{q.label}”<br />{op && op.type !== 'place' ? 'Searching…' : 'Pick a search'}</div>}
+        {q && last && (
+          <>
+            <div className="vec-method mono">{last.method === 'flat' ? 'Flat · exact' : last.method === 'ivf' ? `IVF · probes = ${last.nprobe}` : 'HNSW · approximate'}</div>
+            <ol className="vec-res">
+              {last.ids.map((id, i) => (
+                <motion.li key={id} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.08 }}>
+                  <span>{POINTS[id].w}</span>
+                  <em className="mono">{(dist(q, POINTS[id]) / 100).toFixed(2)}</em>
+                </motion.li>
+              ))}
+            </ol>
+            {last.missed.length > 0 && (
+              <div className="vec-missed mono">Missed: {last.missed.map((id) => POINTS[id].w).join(', ')}<br /><span>closer, but in a cell we didn’t probe</span></div>
+            )}
+          </>
+        )}
+        <ScaleStrip active={last?.method || (mode === 'ivf' ? 'ivf' : mode === 'hnsw' ? 'hnsw' : 'flat')} />
+      </div>
+    </div>
+  )
+}
+
+// rough checks per query at a billion vectors, with typical settings (log-scale bars)
+const AT_SCALE = [
+  { m: 'flat', l: 'Flat', n: 1e9, t: '1,000,000,000' },
+  { m: 'ivf', l: 'IVF', n: 4e5, t: '≈ 400,000' },
+  { m: 'hnsw', l: 'HNSW', n: 3e3, t: '≈ 3,000' },
+]
+function ScaleStrip({ active }) {
+  return (
+    <div className="vec-scale">
+      <div className="vec-scale-h mono">Checks per query at 1 billion vectors</div>
+      {AT_SCALE.map((r) => (
+        <div key={r.m} className={`vec-scale-r ${r.m === active ? 'is-on' : ''}`}>
+          <span className="mono">{r.l}</span>
+          <i><b style={{ width: `${(Math.log10(r.n) / 9) * 100}%` }} /></i>
+          <em className="mono">{r.t}</em>
+        </div>
+      ))}
+      <div className="vec-scale-n mono">Our 34 points are too few to show the gap; it grows with the data. Rough, typical settings.</div>
+    </div>
+  )
+}
+
+/* ───────────── meters ───────────── */
+const Mt = ({ l, n, small, s, cls = '' }) => (
+  <div className={`meter ${cls}`}><div className="meter-l">{l}</div><div className="meter-n">{n}{small && <small> {small}</small>}</div><div className="meter-s">{s}</div></div>
+)
+
+function Meters({ mode }) {
+  const st = useVec()
+  const { op, last } = st
+  if (mode === 'text') {
+    const r = op?.type === 'kwDone' ? op.result : null
+    return (
+      <div className="meters">
+        <Mt l="pages" n={DOCS.length} s="real engines: billions" />
+        <Mt l="terms indexed" n={INVERTED.length} s="each with a posting list" />
+        <Mt l="last search" n={r ? r.length : '—'} small={r ? 'results' : ''} s={r ? (r.length ? 'pages containing every word' : 'the right page uses other words') : 'try a search'} cls={r ? (r.length ? 'is-fast' : 'is-cost') : ''} />
+      </div>
+    )
+  }
+  const live = op?.type === 'flat' ? op.i + 1 : op?.type === 'hnsw' ? op.trace[op.step].cmps : null
+  const cmps = live ?? last?.cmps
+  const full = POINTS.length
+  return (
+    <div className="meters">
+      <Mt l="dimensions" n="2" small="drawn" s="real embeddings: 768 – 3,072" />
+      <Mt l="distance checks" n={cmps ?? '—'} small={cmps ? `of ${full}` : ''}
+        s={last ? (last.method === 'flat' ? 'flat: every single vector' : 'see the 1-billion scale, right') : 'per search'}
+        cls={cmps == null ? '' : cmps >= full ? 'is-cost' : 'is-fast'} />
+      <Mt l="recall" n={last ? `${Math.round(last.recall * 100)}%` : '—'} s={last ? (last.recall < 1 ? `${last.missed.length} true neighbour${last.missed.length > 1 ? 's' : ''} missed` : 'found the true top 3') : 'share of the true top 3 found'}
+        cls={last ? (last.recall < 1 ? 'is-cost' : 'is-fast') : ''} />
+    </div>
+  )
+}
+
+export default function VectorStage({ show = {} }) {
+  const term = useVec((s) => s.term)
+  const mode = show.mode || 'space'
+  return (
+    <div className={`stage vec-stage vec-m-${mode}`}>
+      {mode === 'text' ? <TextView /> : (
+        <div className="vec-top vec-space">
+          <div className="panel vec-map-panel">
+            <div className="panel-h">
+              <span className="chip chip-cyan">SPACE</span>
+              <span className="panel-t">{mode === 'hnsw' ? 'HNSW: layered proximity graphs' : mode === 'ivf' ? 'IVF: the space cut into cells' : 'embedding space'}</span>
+              <span className="panel-sub">near = similar meaning · 2 of ~1,000 dimensions</span>
+            </div>
+            <div className="vec-map-wrap"><SpaceMap mode={mode} /></div>
+          </div>
+          <SidePanel mode={mode} />
+        </div>
+      )}
+      <div className="stage-bottom">
+        <Terminal term={term} />
+        <Meters mode={mode} />
+      </div>
+    </div>
+  )
+}

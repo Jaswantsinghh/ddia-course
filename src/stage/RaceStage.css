@@ -1,0 +1,68 @@
+/* ── lesson 4.5: LSM vs B-tree race (all classes race-*) ── */
+.stage-top.race-top { grid-template-columns: minmax(0, 1fr) 300px; }
+
+.race-panel { min-width: 0; }
+.race-lanes { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: 18px 20px 8px; }
+/* engines are told apart by name, not colour: colours stay reserved for what the I/O means */
+.race-lane { --lc: var(--text); display: flex; flex-direction: column; gap: 10px; }
+.race-lane-h { display: flex; align-items: baseline; gap: 12px; }
+.race-name { font-family: var(--f-display); font-size: 28px; line-height: 1; color: var(--text); }
+.race-tag { font-size: 11px; color: var(--text-3); }
+.race-status { margin-left: auto; font-size: 11.5px; color: var(--text-2); white-space: nowrap; }
+.race-idle { color: var(--text-3); }
+.race-stall { color: var(--rose); }
+.race-place-1 { color: var(--mint); font-weight: 700; }
+.race-place-2 { color: var(--text-3); }
+
+.race-track { position: relative; height: 16px; border-radius: 99px; background: repeating-linear-gradient(90deg, #ffffff08 0 2px, transparent 2px 24px), #0a1322; border: 1px solid var(--line-2); }
+.race-fill { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: linear-gradient(90deg, transparent, #9fb0cc55); transition: width 60ms linear; }
+.race-puck { position: absolute; top: 50%; width: 20px; height: 20px; margin-left: -10px; transform: translateY(-50%); border-radius: 50%; background: var(--text); border: 3px solid #0a1322; transition: left 60ms linear, background .3s, box-shadow .3s; }
+.race-finish { position: absolute; right: -2px; top: -6px; bottom: -6px; width: 6px; border-radius: 2px; background: repeating-linear-gradient(180deg, var(--text) 0 4px, #0a1322 4px 8px); opacity: .6; }
+.race-lane.is-stall .race-puck { background: var(--rose); box-shadow: 0 0 22px #ff5d8faa; animation: race-jitter .18s steps(2) infinite; }
+.race-lane.is-first .race-puck { background: var(--mint); }
+
+.race-disk { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; }
+.race-disk i { height: 14px; border-radius: 3px; background: #0f1d33; border: 1px solid #1d335888; transition: background .12s, box-shadow .12s; }
+.race-disk i.race-c-w, .race-legend i.race-c-w { background: var(--amber); border-color: var(--amber); }
+.race-disk i.race-c-r, .race-legend i.race-c-r { background: var(--cyan); border-color: var(--cyan); }
+/* compaction is disk writing too: amber, hatched */
+.race-disk i.race-c-compact, .race-legend i.race-c-compact { background: repeating-linear-gradient(135deg, var(--amber) 0 3px, #2a1f0a 3px 6px); border-color: var(--amber); }
+/* a wasted read is still a read: hollow cyan */
+.race-disk i.race-c-fp, .race-legend i.race-c-fp { background: transparent; border: 1.5px dashed var(--cyan); }
+.race-legend i.race-c-stall { background: var(--rose); border-radius: 50%; }
+.race-disk-l { display: flex; justify-content: space-between; gap: 10px; font-size: 10.5px; color: var(--text-3); }
+.race-io { color: var(--text-2); }
+
+.race-legend { display: flex; flex-wrap: wrap; gap: 16px; padding: 6px 20px 14px; font-size: 10.5px; color: var(--text-3); }
+.race-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.race-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+/* scorecard */
+.race-card { min-width: 0; }
+.race-card-b { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding: 12px 14px 14px; overflow: hidden; }
+.race-empty { font-size: 12px; color: var(--text-3); line-height: 1.6; padding: 4px 2px; }
+.race-rows { display: flex; flex-direction: column; gap: 12px; }
+.race-space { padding-top: 10px; border-top: 1px dashed var(--line-2); }
+.race-row { display: flex; flex-direction: column; gap: 4px; }
+.race-row-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.race-row-h em { font-style: normal; font-size: 10px; font-weight: 400; color: var(--text-3); }
+.race-bar { display: grid; grid-template-columns: 104px 1fr; align-items: center; gap: 8px; }
+.race-bar-t { font-size: 10.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.race-bar-track { position: relative; height: 7px; border-radius: 4px; background: #ffffff0a; }
+.race-bar-ghost { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text-2); border-radius: 1px; z-index: 1; }
+.race-space-n { font-size: 10.5px; color: var(--text-3); line-height: 1.5; }
+.race-bar-fill { height: 100%; border-radius: 4px; background: var(--text-3); }
+.race-bar.is-best .race-bar-fill { background: var(--mint); }
+.race-bar.is-best .race-bar-t { color: var(--mint); }
+.race-bar.is-worst .race-bar-fill { background: var(--rose); }
+
+.race-score { display: flex; align-items: baseline; gap: 3px; }
+
+@keyframes race-jitter { 0% { margin-left: -10px } 100% { margin-left: -8px } }
+
+@media (max-width: 900px) {
+  .stage-top.race-top { grid-template-columns: 1fr; }
+  .race-disk { grid-template-columns: repeat(16, 1fr); }
+  .race-name { font-size: 22px; }
+  .race-tag { display: none; }
+}

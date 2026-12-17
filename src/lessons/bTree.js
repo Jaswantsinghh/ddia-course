@@ -1,0 +1,178 @@
+// Lesson 4.4 — B-trees: one page at a time.
+// Original explanations; concepts follow DDIA (2nd ed.) Chapter 4, "B-Trees".
+import { useBTree } from '../sim/btree'
+import BTreeStage from '../stage/BTreeStage'
+
+const get = (k) => ({ label: `get ${k}`, run: (db) => db.lookup(k) })
+const WAL = { wal: true }
+
+export const bTree = {
+  id: 'b-tree',
+  store: useBTree,
+  Stage: BTreeStage,
+  chapter: 4,
+  num: '4.4',
+  title: 'B-trees: one page at a time',
+  blurb: 'Fixed-size pages, overwritten in place, kept balanced by splitting. The index inside almost every relational database.',
+  minutes: 14,
+  steps: [
+    {
+      kind: 'info',
+      eyebrow: 'A different philosophy',
+      title: 'Pages, not segments',
+      body: `The LSM-tree never touched a file after writing it. The **B-tree**, the most widely used index there is, does the opposite: it carves the database file into **fixed-size pages** (a few KiB each) and **edits them in place**.\n\nThe **db.pages** panel on the right *is* that file: a row of numbered pages. Page *n* sits at byte *n × page size*, so a page number works like a pointer that happens to live on disk.\n\nThe big drawing is the **same pages**, arranged by who points to whom. At the top is the **root**. Its keys are *boundaries*, and between them are references to child pages. At the bottom, **leaf** pages hold the actual keys. Our pages fit just **4 keys**, so you'll see them fill up quickly.`,
+      enter: (db) => db.reset(),
+    },
+    {
+      kind: 'do',
+      eyebrow: 'Lookups',
+      title: 'Follow the boundaries',
+      body: `To find \`63\`, start at the root. It sits between the boundaries **60** and **80**, so follow the reference in that gap. That lands on a leaf, and the leaf either has 63 or nothing does.\n\nTry all three, and notice that the missing \`75\` costs exactly as much as a hit.`,
+      actions: [get(63), get(25), get(75)],
+      goal: (s) => s.reads >= 1,
+      goalText: 'Look up a key',
+    },
+    {
+      kind: 'choice',
+      eyebrow: 'Lookups',
+      title: 'What does a lookup cost?',
+      body: `Look at the **pages read** meter after each lookup. What decides that number?`,
+      options: [
+        { t: 'How many keys are in the database', why: 'Not directly. Ten keys or ten million, a lookup only touches the pages on one root-to-leaf path.' },
+        { t: 'The depth of the tree: one page per level', ok: true },
+        { t: 'How old the key is', why: 'That was the LSM-tree, where older keys sit in older segments. A B-tree has exactly one place for every key.' },
+      ],
+      explain: `One page per level, every time. That's why B-tree reads are **fast and predictable**: there's exactly one place each key can be, and the path to it is as long as the tree is deep.`,
+    },
+    {
+      kind: 'do',
+      eyebrow: 'Updates',
+      title: 'Change a value in place',
+      body: `Now update \`71\`. The B-tree finds its leaf and **overwrites that page** where it stands. Same page number, same spot in the file, so every reference to it stays valid.\n\nWatch the **db.pages** file on the right: one page lights up amber. Notice the cost, too. To change one small value, the whole page gets rewritten.`,
+      actions: [{ label: 'put 71 v71-new', run: (db) => db.update(71, 'v71-new'), once: true, accent: 'amber' }],
+      goal: (s) => s.updates >= 1 && !s.busy,
+      goalText: 'Overwrite a value',
+    },
+    {
+      kind: 'choice',
+      eyebrow: 'Inserts',
+      title: 'No room for 44',
+      body: `Leaf **#3** holds \`30 41 47 52\`. That's 4 keys, so it's full. Its neighbour, leaf **#2**, still has a free slot. Now \`44\` arrives. Once the B-tree has stored it, which of these is true?`,
+      options: [
+        { t: '44 went into leaf #2, which had room', why: 'Then a lookup for 44 would follow the root\'s boundaries (between 30 and 60) to leaf #3, and miss. A key can only live in the page its boundaries point to.' },
+        { t: 'Leaf #3 now holds 5 keys; pages stretch when needed', why: 'Pages are fixed-size: that\'s what lets page n live at byte n × page size. A page can\'t grow.' },
+        { t: 'There are now two half-full leaves where #3 was, and the root has one more boundary', ok: true },
+      ],
+      explain: `The full page **splits**. Its five keys are divided between the old page and a brand-new one, and a **copy** of the first key of the new page goes up into the parent as a new boundary, so the root can route to both halves. Let's watch it happen.`,
+    },
+    {
+      kind: 'do',
+      eyebrow: 'Inserts',
+      title: 'Split a page',
+      body: `Insert \`44\`. Follow the steps:\n\n1. It lands in leaf #3, which **overflows** (5 keys).\n2. The page **splits**, and a new page slides out to its right.\n3. A copy of the boundary key **goes up** into the root.\n\nThe **pages written** meter shows the cost of *this* write: one insert, several pages.`,
+      actions: [{ label: 'put 44 v44', run: (db) => db.insert(44, 'v44'), once: true, accent: 'amber' }],
+      goal: (s) => s.splits >= 1 && !s.busy,
+      goalText: 'Make a page split',
+    },
+    {
+      kind: 'choice',
+      eyebrow: 'Growth',
+      title: 'What if the parent is full too?',
+      body: `The root now holds 4 boundaries, so it's full. Inserting \`89\` will split leaf **#5** and push a boundary up into that full root. What happens next?`,
+      options: [
+        { t: 'The root splits too, and a new root is created above it', ok: true },
+        { t: 'A new level of leaves is added at the bottom', why: 'Leaves never sink deeper. The tree only ever grows at the other end.' },
+        { t: 'The boundary is dropped, so that one leaf becomes unreachable', why: 'Then lookups would miss keys that exist. A B-tree never gives that up.' },
+      ],
+      explain: `Splits can travel **upward**: a full parent splits as well, and so on. One difference: when a *leaf* splits, a **copy** of a key goes up, because the key itself must stay in a leaf. When an *inner* page splits, its middle boundary **moves** up and is removed from both halves, since it's only a signpost. When the root itself splits, a new root is born above the two halves. That's the only way a B-tree ever gets deeper.`,
+    },
+    {
+      kind: 'do',
+      eyebrow: 'Growth',
+      title: 'Grow the tree from the top',
+      body: `Insert \`89\` and watch the cascade: the leaf splits, a copy of its boundary goes into the full root, the root splits, and its middle boundary **moves up** into a **new root**. The tree is now 3 levels deep.`,
+      actions: [{ label: 'put 89 v89', run: (db) => db.insert(89, 'v89'), once: true, accent: 'amber' }],
+      goal: (s) => s.rootSplits >= 1 && !s.busy,
+      goalText: 'Split the root',
+    },
+    {
+      kind: 'info',
+      eyebrow: 'Balance',
+      title: 'Balanced by construction',
+      body: `Look at the leaves: they're **all on the same level**. That isn't luck. New levels only appear at the root, so every root-to-leaf path grows together.\n\nThe number of children a page can point to is its **branching factor**. Ours is 5 (4 boundaries, 5 gaps). Each extra level multiplies how many keys fit by the branching factor, so depth grows *very* slowly as the data grows. And read cost never depends on *which* key you ask for, or on the order you inserted things.`,
+    },
+    {
+      kind: 'do',
+      eyebrow: 'Range scans',
+      title: 'Walk the leaves',
+      body: `Like an SSTable, a B-tree keeps keys sorted, so ranges are natural. Find the first key with one descent, then follow the **sibling pointers** (the dashed arrows between leaves) from leaf to leaf, without climbing back up the tree.`,
+      actions: [{ label: 'scan 40..90', run: (db) => db.range(40, 90) }, { label: 'scan 10..35', run: (db) => db.range(10, 35) }],
+      goal: (s) => s.ranges >= 1 && !s.busy,
+      goalText: 'Run a range scan',
+    },
+    {
+      kind: 'info',
+      eyebrow: 'Reliability',
+      title: 'Overwriting is risky',
+      body: `A split rewrites **several pages**: the old one, the new one and the parent. If the power goes out halfway through, the file can be left in a state that never should have existed, such as a page that no parent points to.\n\nEven a single page can be damaged. A **torn page** is one the disk only partly wrote before the power failed, so it's half old bytes and half new.\n\nThe fix is a familiar friend: a **write-ahead log**, now shown on the right. Every change is appended there *before* any page is touched. After a crash, the log is replayed to bring the tree back to a consistent state.`,
+      stage: WAL,
+    },
+    {
+      kind: 'do',
+      eyebrow: 'Reliability',
+      title: 'Crash in the middle of a split',
+      body: `1. **Cut the power** while inserting \`55\`. The new page reaches disk, but the parent never hears about it.\n2. **get 52**. The key existed a moment ago, but now it's gone, stranded in an orphan page.\n3. **Restart**. The log still says "put 55", so recovery redoes that write from the start: it rewrites the half-split leaf and the parent from the log. The orphan page is no longer needed, and its slot is simply reused by the redone split.`,
+      stage: WAL,
+      actions: [
+        { label: 'put 50, put 55 ⚡ power cut mid-split', run: (db) => db.crashDemo(), once: true, accent: 'rose' },
+        get(52),
+        { label: 'restart → replay WAL', run: (db) => db.recover(), accent: 'amber' },
+      ],
+      goal: (s) => s.recoveries >= 1 && !s.busy,
+      goalText: 'Crash mid-split, then recover from the WAL',
+    },
+    {
+      kind: 'do',
+      eyebrow: 'Scale',
+      title: 'Throw a thousand keys at it',
+      body: `Time to zoom out. Insert keys in random order and keep an eye on the **tree depth** meter.\n\nDepth 5 or 6 for a thousand keys may look deep, but that's because our toy pages hold only 4 keys. Real pages branch about **500 ways**, so the same thousand keys would fit in just **2 levels**. The meter shows both.`,
+      actions: [
+        { label: 'insert 200 random keys', run: (db) => db.bulk(200), once: true, accent: 'amber' },
+        { label: 'insert 800 more', run: (db) => db.bulk(800), once: true, accent: 'amber' },
+        { label: 'get a random key', run: (db) => db.lookup() },
+      ],
+      goal: (s) => s.bulked >= 1000 && !s.busy,
+      goalText: 'Load 1,000 keys',
+    },
+    {
+      kind: 'choice',
+      eyebrow: 'Scale',
+      title: 'How big can four levels get?',
+      body: `Real pages are 4 KiB and branch about 500 ways. Roughly how much data can a B-tree just **four levels** deep address?`,
+      options: [
+        { t: 'About 2,000 keys (4 levels × 500)', why: 'Levels multiply, they don\'t add. Each level holds 500 times as many pages as the one above it.' },
+        { t: 'A few gigabytes', why: 'Much more. 500 × 500 × 500 leaf pages is already 125 million pages.' },
+        { t: 'Hundreds of terabytes', ok: true },
+      ],
+      explain: `500 × 500 × 500 × 500 pages of 4 KiB comes to roughly **250 TB**. That's why most databases fit in a B-tree **3 or 4 levels** deep, and why a lookup almost never reads more than a handful of pages.`,
+    },
+    {
+      kind: 'info',
+      eyebrow: 'What’s next',
+      title: 'Two philosophies',
+      body: `You've now built both:\n\n**LSM-tree**: append, never overwrite, merge in the background.\n**B-tree**: one home for every key, overwritten in place, split to stay balanced.\n\nWhich is faster? *It depends*, and next lesson you'll find out what it depends on. Same workload, two engines, side by side.`,
+    },
+    {
+      kind: 'done',
+      title: 'You built a B-tree.',
+      body: `Pages, boundaries, splits and a write-ahead log: the index structure behind PostgreSQL, MySQL, SQLite and countless others.`,
+      recap: [
+        'B-trees break data into fixed-size pages that refer to each other by page number',
+        'A lookup reads one page per level, so its cost is the depth of the tree',
+        'Updates overwrite a page in place; full pages split and send a boundary up',
+        'The tree only grows at the root, so it stays balanced, and each level multiplies capacity by the branching factor',
+        'A write-ahead log makes multi-page changes crash-safe',
+      ],
+    },
+  ],
+}

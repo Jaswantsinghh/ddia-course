@@ -85,7 +85,7 @@ export default function Home({ onOpen }) {
                         <div className="ch-t">{ch.title}</div>
                         <div className="ch-hook">{ch.hook}</div>
                       </div>
-                      <span className={`pill mono ${live ? 'pill-live' : ''}`}>{live ? 'in progress' : 'soon'}</span>
+                      <span className={`pill mono ${live ? 'pill-live' : ''}`}>{!live ? 'soon' : ch.lessons.every((l) => l.id && LESSONS[l.id]) ? `${ch.lessons.length} lessons · playable` : 'in progress'}</span>
                     </div>
                     {live && (
                       <ol className="lessons">
