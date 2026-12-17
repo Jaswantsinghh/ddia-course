@@ -12,7 +12,8 @@ function LiveLog() {
   const [recs, setRecs] = useState(() => Array.from({ length: 9 }, (_, i) => mk(i)))
   function mk(i) { return { i, k: 10 + Math.floor(Math.random() * 90), v: CITIES[Math.floor(Math.random() * CITIES.length)] } }
   useEffect(() => {
-    const id = setInterval(() => setRecs((r) => [...r.slice(-13), mk(r[r.length - 1].i + 1)]), 900)
+    // Skip ticks while the tab is hidden, so a background tab doesn't pile up work.
+    const id = setInterval(() => { if (!document.hidden) setRecs((r) => [...r.slice(-13), mk(r[r.length - 1].i + 1)]) }, 900)
     return () => clearInterval(id)
   }, [])
   return (

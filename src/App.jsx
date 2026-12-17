@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import BlueprintBG from './stage/BlueprintBG'
 import Home from './home/Home'
 import Lesson from './lesson/Lesson'
@@ -15,11 +15,11 @@ export default function App() {
     <>
       <BlueprintBG />
       <div className="app">
-        <AnimatePresence mode="wait">
-          <motion.div key={lesson ? lesson.id : 'home'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
-            {lesson ? <Lesson lesson={lesson} onExit={() => open(null)} onNext={nextOf(lesson.id) && (() => open(nextOf(lesson.id)))} nextTitle={nextOf(lesson.id) && LESSONS[nextOf(lesson.id)].title} /> : <Home onOpen={open} />}
-          </motion.div>
-        </AnimatePresence>
+        {/* Enter-only fade: waiting for an exit animation could leave the screen blank
+            when the page below is still animating (the home page's live log). */}
+        <motion.div key={lesson ? lesson.id : 'home'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }}>
+          {lesson ? <Lesson lesson={lesson} onExit={() => open(null)} onNext={nextOf(lesson.id) && (() => open(nextOf(lesson.id)))} nextTitle={nextOf(lesson.id) && LESSONS[nextOf(lesson.id)].title} /> : <Home onOpen={open} />}
+        </motion.div>
       </div>
     </>
   )
