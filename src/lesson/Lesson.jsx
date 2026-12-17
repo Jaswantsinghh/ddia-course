@@ -37,7 +37,13 @@ function Burst() {
   )
 }
 
-export default function Lesson({ lesson, onExit }) {
+export default function Lesson({ lesson, onExit, onNext, nextTitle }) {
+  const [copied, setCopied] = useState(false)
+  const share = () => {
+    const url = `${location.origin}${location.pathname}?lesson=${lesson.id}`
+    const text = `I just learned "${lesson.title}" by poking a live simulation →`
+    navigator.clipboard?.writeText(`${text} ${url}`).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800) })
+  }
   const useStore = lesson.store
   const Stage = lesson.Stage
   const db = useStore()
@@ -129,7 +135,10 @@ export default function Lesson({ lesson, onExit }) {
                   </ul>
                   <div className="card-foot">
                     <button className="btn btn-ghost" onClick={() => { setIdx(0) }}>Replay</button>
-                    <button className="btn btn-primary" onClick={onExit}>Back to course →</button>
+                    <button className="btn btn-ghost" onClick={share}>{copied ? 'Link copied ✓' : 'Copy share link'}</button>
+                    {onNext
+                      ? <button className="btn btn-primary" onClick={onNext} title={nextTitle}>Next lesson →</button>
+                      : <button className="btn btn-primary" onClick={onExit}>Back to course →</button>}
                   </div>
                 </div>
               ) : (

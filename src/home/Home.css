@@ -81,3 +81,6 @@
   .ch-row { grid-template-columns: 32px 1fr; }
   .ch-row .pill { grid-column: 2; justify-self: start; }
 }
+.credit p + p { margin-top: 10px; }
+.credit a { color: var(--cyan-dim); text-underline-offset: 3px; }
+.credit a:hover { color: var(--cyan); }

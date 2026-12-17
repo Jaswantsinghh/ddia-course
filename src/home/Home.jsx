@@ -41,15 +41,15 @@ export default function Home({ onOpen }) {
     <div className="home">
       <nav className="hnav">
         <div className="brand"><span className="brand-mark" /> internals</div>
-        <div className="hnav-r mono">{done.length}/{total} lessons complete</div>
+        <div className="hnav-r mono">{done.length ? `${done.length}/${total} lessons complete` : `${total} lessons live`}</div>
       </nav>
 
       <header className="hero">
         <div className="hero-l">
-          <motion.div className="hero-eb" {...fade(0.05)}>An interactive course in 14 chapters, at your own pace</motion.div>
+          <motion.div className="hero-eb" {...fade(0.05)}>An interactive companion to Designing Data-Intensive Applications</motion.div>
           <motion.h1 {...fade(0.15)}>Data systems,<br /><em>taken apart.</em></motion.h1>
           <motion.p className="hero-p" {...fade(0.3)}>
-            Don't read 600 pages about databases. Build them, break them, and watch the data move.
+            Reading about databases only gets you so far. Here you build them, break them, and watch the data move.
             Each lesson is a live system you poke until the idea clicks.
           </motion.p>
           <motion.div className="hero-cta" {...fade(0.45)}>
@@ -65,7 +65,7 @@ export default function Home({ onOpen }) {
       <section className="map">
         <div className="map-h">
           <h2>The map</h2>
-          <p>Four arcs, from one machine to many to the ethics of it all. We're building it one lesson at a time, starting where the visuals are richest: <strong>storage engines</strong>.</p>
+          <p>Four arcs, from one machine to many to the ethics of it all. Chapters with lessons are playable now; the rest are being built in the open, one lesson at a time.</p>
         </div>
         {ARCS.map((arc, ai) => (
           <motion.div key={arc.id} className="arc" initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ duration: 0.6, delay: ai * 0.05 }}>
@@ -118,6 +118,7 @@ export default function Home({ onOpen }) {
           This is an independent study companion, not affiliated with the authors or publisher. All explanations and visuals are original.
           The book goes far deeper. Read it.
         </p>
+        <p><a href="https://github.com/Jaswantsinghh/ddia-course" target="_blank" rel="noreferrer">Star or watch the repo on GitHub</a> to hear when new lessons land.</p>
       </footer>
     </div>
   )
