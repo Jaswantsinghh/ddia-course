@@ -156,7 +156,8 @@ export const useLSM = create((set, get) => ({
   /* ── compaction: k-way merge of every segment, newest value wins ── */
   compact: async () => {
     const s = get()
-    if (s.busy || s.segs.length < 2) return
+    if (s.busy) return
+    if (s.segs.length < 2) { get().pushTerm('compact', `nothing to merge: ${s.segs.length} segment on disk (flush the memtable first)`, 'warn'); return }
     set({ busy: true, merging: { entries: [] }, op: { type: 'merge' } })
     const inputs = s.segs.map((sg) => ({ id: sg.id, entries: sg.entries.map((e) => ({ ...e })) })) // newest first
     const view = () => inputs.map((sg) => ({ id: sg.id, entries: sg.entries }))

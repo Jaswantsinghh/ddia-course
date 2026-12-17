@@ -197,7 +197,7 @@ function LsmMeters() {
   return (
     <div className="meters">
       <div className="meter"><div className="meter-l">segments on disk</div><div className="meter-n">{segs.length}</div><div className="meter-s">{all.length} entries total</div></div>
-      <div className={`meter ${checked == null ? '' : checked > 2 ? 'is-cost' : 'is-fast'}`}>
+      <div className={`meter ${checked == null ? '' : checked >= 4 ? 'is-cost' : 'is-fast'}`}>
         <div className="meter-l">last read checked</div>
         <div className="meter-n">{checked ?? '—'}<small> {checked === 1 ? 'place' : 'places'}</small></div>
         <div className="meter-s">{lastRead ? (lastRead.where == null ? 'missing key: worst case' : lastRead.tomb ? 'hit a tombstone' : `found in ${lastRead.where === 'mem' ? 'memtable' : '#' + lastRead.where}`) : 'no reads yet'}</div>

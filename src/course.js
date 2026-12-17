@@ -1,9 +1,11 @@
 // The course map. Chapter structure follows DDIA 2nd edition; lessons are original.
 import { simplestDb } from './lessons/simplestDb'
 import { lsmTree } from './lessons/lsmTree'
+import { bloomFilter } from './lessons/bloomFilter'
 
-export const LESSONS = { [simplestDb.id]: simplestDb, [lsmTree.id]: lsmTree }
-export const ORDER = [simplestDb.id, lsmTree.id]
+const ALL = [simplestDb, lsmTree, bloomFilter]
+export const LESSONS = Object.fromEntries(ALL.map((l) => [l.id, l]))
+export const ORDER = ALL.map((l) => l.id)
 
 export const ARCS = [
   {
@@ -17,7 +19,7 @@ export const ARCS = [
         lessons: [
           { id: 'simplest-db', num: '4.1', title: 'The simplest database' },
           { id: 'lsm-tree', num: '4.2', title: 'Sorted files & the LSM-tree' },
-          { num: '4.3', title: 'Bloom filters: skipping files you don’t need' },
+          { id: 'bloom-filter', num: '4.3', title: 'Bloom filters: skipping files you don’t need' },
           { num: '4.4', title: 'B-trees: the page-based way' },
           { num: '4.5', title: 'The race: LSM vs B-tree' },
           { num: '4.6', title: 'Column storage for analytics' },

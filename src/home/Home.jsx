@@ -46,7 +46,7 @@ export default function Home({ onOpen }) {
 
       <header className="hero">
         <div className="hero-l">
-          <motion.div className="hero-eb mono" {...fade(0.05)}>An interactive course · 14 chapters · go at your own pace</motion.div>
+          <motion.div className="hero-eb" {...fade(0.05)}>An interactive course in 14 chapters, at your own pace</motion.div>
           <motion.h1 {...fade(0.15)}>Data systems,<br /><em>taken apart.</em></motion.h1>
           <motion.p className="hero-p" {...fade(0.3)}>
             Don't read 600 pages about databases. Build them, break them, and watch the data move.

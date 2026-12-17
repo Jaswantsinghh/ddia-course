@@ -12,7 +12,6 @@ export default function App() {
   return (
     <>
       <BlueprintBG />
-      <div className="grain" />
       <div className="app">
         <AnimatePresence mode="wait">
           <motion.div key={lesson ? lesson.id : 'home'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>

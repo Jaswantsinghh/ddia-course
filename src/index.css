@@ -22,8 +22,8 @@
   --mint: #6dffb3;      /* correct, solved */
   --violet: #a78bfa;    /* RAM / volatile memory */
 
-  --glow-cyan: 0 0 18px #5ee6ff66, 0 0 2px #5ee6ff;
-  --glow-amber: 0 0 18px #ffb54766, 0 0 2px #ffb547;
+  --glow-cyan: 0 0 0 1px #5ee6ff, 0 0 14px -2px #5ee6ff66;
+  --glow-amber: 0 0 0 1px #ffb547, 0 0 14px -2px #ffb54766;
 
   --f-display: 'Instrument Serif', 'Times New Roman', serif;
   --f-body: 'IBM Plex Sans', system-ui, sans-serif;
