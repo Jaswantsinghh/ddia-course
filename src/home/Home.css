@@ -1,7 +1,7 @@
 .home { max-width: 1240px; margin: 0 auto; padding: 0 32px 60px; }
 .hnav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; padding-top: max(22px, env(safe-area-inset-top)); }
-.brand { display: flex; align-items: center; gap: 10px; font-family: var(--f-display); font-style: italic; font-size: 26px; letter-spacing: .01em; }
-.brand-mark { width: 14px; height: 14px; border-radius: 3px; background: var(--amber); box-shadow: var(--glow-amber); animation: blink 2.2s steps(2) infinite; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--f-display); font-size: 26px; letter-spacing: .005em; }
+.brand-mark { flex: none; }
 .hnav-r { font-size: 12px; color: var(--text-3); border: 1px solid var(--line-2); padding: 6px 11px; border-radius: 99px; }
 
 .hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px; align-items: center; min-height: min(78vh, 720px); padding: 30px 0 60px; }

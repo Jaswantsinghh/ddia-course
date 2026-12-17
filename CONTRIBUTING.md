@@ -1,9 +1,9 @@
-# Contributing to Internals
+# Contributing to Exploded View
 
 By contributing you agree your code is released under MIT and your lesson text
 and images under CC BY 4.0 (see `LICENSE` and `LICENSE-CONTENT.md`).
 
-Thanks for helping. Internals is an independent, unofficial companion to
+Thanks for helping. Exploded View is an independent, unofficial companion to
 *Designing Data-Intensive Applications*. Rule zero: **original work only**.
 Never copy text, figures or code listings from the book. Explain in your own
 words and draw your own visuals. PRs that reproduce book content will be closed.

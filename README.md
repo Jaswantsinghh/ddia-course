@@ -1,4 +1,4 @@
-# Internals: data systems, taken apart
+# Exploded View: data systems, drawn apart
 
 An interactive companion to *Designing Data-Intensive Applications* (2nd edition, Kleppmann & Riccomini).
 Instead of reading about storage engines, replication and consensus, you poke at live simulations of them:

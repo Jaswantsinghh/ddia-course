@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import { ARCS, LESSONS, ORDER } from '../course'
 import { getCompleted } from '../lesson/progress'
 import './Home.css'
+import Mark from './Mark'
 
 const CITIES = ['Lisbon', 'Kyoto', 'Oslo', 'Lagos', 'Quito', 'Hanoi', 'Riga', 'Lima', 'Accra', 'Seoul', 'Porto', 'Dakar']
 
@@ -40,14 +41,14 @@ export default function Home({ onOpen }) {
   return (
     <div className="home">
       <nav className="hnav">
-        <div className="brand"><span className="brand-mark" /> Internals</div>
+        <div className="brand"><Mark size={26} /> Exploded View</div>
         <div className="hnav-r mono">{done.length ? `${done.length}/${total} lessons complete` : `${total} lessons live`}</div>
       </nav>
 
       <header className="hero">
         <div className="hero-l">
           <motion.div className="hero-eb" {...fade(0.05)}>An interactive companion to Designing Data-Intensive Applications</motion.div>
-          <motion.h1 {...fade(0.15)}>Data systems,<br /><em>taken apart.</em></motion.h1>
+          <motion.h1 {...fade(0.15)}>Data systems,<br /><em>drawn apart.</em></motion.h1>
           <motion.p className="hero-p" {...fade(0.3)}>
             Reading about databases only gets you so far. Here you build them, break them, and watch the data move.
             Each lesson is a live system you poke until the idea clicks.

@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { markComplete } from './progress'
 import { useHint } from './hint'
 import './Lesson.css'
+import Mark from '../home/Mark'
 
 /* tiny rich-text: **bold**, *italic*, `code`, blank line = paragraph, newline = break */
 export function Rich({ text }) {
@@ -42,7 +43,7 @@ export default function Lesson({ lesson, onExit, onNext, nextTitle }) {
   const [copied, setCopied] = useState(false)
   const share = () => {
     const url = `${location.origin}${location.pathname}?lesson=${lesson.id}`
-    const text = `I just took apart "${lesson.title}" on Internals, a live simulation you poke instead of read:`
+    const text = `I just took apart "${lesson.title}" on Exploded View, a live simulation you poke instead of read:`
     navigator.clipboard?.writeText(`${text} ${url}`).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800) })
   }
   const useStore = lesson.store
@@ -97,7 +98,7 @@ export default function Lesson({ lesson, onExit, onNext, nextTitle }) {
     <div className="lesson">
       <header className="topbar">
         <button className="back" onClick={onExit} aria-label="Back to course">
-          <span>←</span> <span className="back-t">Course</span>
+          <span>←</span> <Mark size={18} /> <span className="back-t">Course</span>
         </button>
         <div className="tb-title">
           <span className="tb-num mono">{lesson.num}</span>

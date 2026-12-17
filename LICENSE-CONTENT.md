@@ -6,7 +6,7 @@ images in `public/` and `design/` are licensed under the
 **Creative Commons Attribution 4.0 International License (CC BY 4.0)**.
 
 You may share and adapt them for any purpose, including commercially, as long as
-you give appropriate credit ("Internals by Jaswant Singh", with a link to
+you give appropriate credit ("Exploded View by Jaswant Singh", with a link to
 https://github.com/Jaswantsinghh/ddia-course), link to the license, and indicate
 if changes were made.
 
