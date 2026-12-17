@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { ARCS, LESSONS } from '../course'
+import { ARCS, LESSONS, ORDER } from '../course'
 import { getCompleted } from '../lesson/progress'
 import './Home.css'
 
@@ -33,6 +33,8 @@ function LiveLog() {
 export default function Home({ onOpen }) {
   const done = getCompleted()
   const total = Object.keys(LESSONS).length
+  const nextId = ORDER.find((id) => !done.includes(id)) || ORDER[0]
+  const next = LESSONS[nextId]
   const fade = (d) => ({ initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, transition: { delay: d, duration: 0.7, ease: [0.2, 0.8, 0.2, 1] } })
 
   return (
@@ -51,8 +53,8 @@ export default function Home({ onOpen }) {
             Each lesson is a live system you poke until the idea clicks.
           </motion.p>
           <motion.div className="hero-cta" {...fade(0.45)}>
-            <button className="btn btn-primary" onClick={() => onOpen('simplest-db')}>Start: The simplest database →</button>
-            <span className="hero-note mono">~8 min · no setup</span>
+            <button className="btn btn-primary" onClick={() => onOpen(nextId)}>{done.length ? 'Continue' : 'Start'}: {next.title} →</button>
+            <span className="hero-note mono">lesson {next.num} · ~{next.minutes} min · no setup</span>
           </motion.div>
         </div>
         <motion.div className="hero-r" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.3, duration: 0.9 }}>

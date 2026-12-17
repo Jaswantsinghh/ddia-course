@@ -1,3 +1,5 @@
+import { useDB } from '../sim/logdb'
+import LogStage from '../stage/LogStage'
 // Lesson 4.1 — The simplest database.
 // Original explanations; concepts follow DDIA (2nd ed.) Chapter 4, "Storage and Retrieval".
 // Step kinds: info · do (act on the live sim, goal unlocks Continue) · choice · done
@@ -6,6 +8,8 @@ const set = (k, v) => ({ label: `db_set ${k} ${v}`, run: (db) => db.dbSet(k, v) 
 const getK = (k) => ({ label: `db_get ${k}`, run: (db) => db.dbGet(k) })
 
 export const simplestDb = {
+  store: useDB,
+  Stage: LogStage,
   id: 'simplest-db',
   chapter: 4,
   num: '4.1',

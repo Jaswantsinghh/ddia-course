@@ -1,8 +1,6 @@
 // Guided lesson player: one step at a time, act on the live system, answer, continue.
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { useDB } from '../sim/logdb'
-import LogStage from '../stage/LogStage'
 import { markComplete } from './progress'
 import './Lesson.css'
 
@@ -40,7 +38,9 @@ function Burst() {
 }
 
 export default function Lesson({ lesson, onExit }) {
-  const db = useDB()
+  const useStore = lesson.store
+  const Stage = lesson.Stage
+  const db = useStore()
   const [idx, setIdx] = useState(() => (import.meta.env.DEV ? +new URLSearchParams(location.search).get('step') || 0 : 0))
   const [used, setUsed] = useState({})      // once-only actions used in this step
   const [pick, setPick] = useState(null)    // choice: selected option
@@ -49,7 +49,7 @@ export default function Lesson({ lesson, onExit }) {
   const total = lesson.steps.length
 
   useEffect(() => {
-    step.enter?.(useDB.getState())
+    step.enter?.(useStore.getState())
     setUsed({}); setPick(null); setVerdict(null)
     if (step.kind === 'done') markComplete(lesson.id)
   }, [idx]) // eslint-disable-line
@@ -77,7 +77,7 @@ export default function Lesson({ lesson, onExit }) {
 
   const runAction = (a, i) => {
     if (db.busy || (a.once && used[i])) return
-    a.run(useDB.getState())
+    a.run(useStore.getState())
     if (a.once) setUsed((u) => ({ ...u, [i]: true }))
   }
 
@@ -101,7 +101,7 @@ export default function Lesson({ lesson, onExit }) {
 
       <main className="lesson-main">
         <section className="lesson-stage">
-          <LogStage show={step.stage || {}} />
+          <Stage show={step.stage || {}} />
         </section>
 
         <aside className="lesson-side">

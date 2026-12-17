@@ -309,8 +309,7 @@ function Meters() {
 }
 
 /* ───────────── terminal ───────────── */
-function Terminal() {
-  const term = useDB((s) => s.term)
+export function Terminal({ term }) {
   return (
     <div className="term">
       <div className="term-h"><i /><i /><i /><span>shell</span></div>
@@ -332,6 +331,7 @@ function Terminal() {
 
 export default function LogStage({ show = {} }) {
   const host = useRef(null)
+  const term = useDB((s) => s.term)
   const n = useDB((s) => s.records.length)
   const bytes = useDB((s) => s.bytes)
   const busy = useDB((s) => s.busy)
@@ -371,7 +371,7 @@ export default function LogStage({ show = {} }) {
       </div>
       {(show.meters || show.terminal) && (
         <div className="stage-bottom">
-          {show.terminal && <Terminal />}
+          {show.terminal && <Terminal term={term} />}
           {show.meters && <Meters />}
         </div>
       )}
