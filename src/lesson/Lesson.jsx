@@ -90,8 +90,12 @@ export default function Lesson({ lesson, onExit, onNext, nextTitle }) {
   const runAction = (a, i) => {
     if (db.busy || (a.once && used[i])) return
     const result = a.run(useStore.getState())
-    // An action whose sim refused it (returns false) stays available, so a learner can't get stuck.
-    if (a.once && result !== false) setUsed((u) => ({ ...u, [i]: true }))
+    // An action whose sim refused it (returns false, or a promise of false) stays available,
+    // so a learner can't get stuck.
+    if (!a.once) return
+    const mark = (r) => { if (r !== false) setUsed((u) => ({ ...u, [i]: true })) }
+    if (result && typeof result.then === 'function') result.then(mark, () => {})
+    else mark(result)
   }
 
   return (

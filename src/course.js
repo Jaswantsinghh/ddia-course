@@ -18,8 +18,12 @@ import { bTree } from './lessons/bTree'
 import { storageRace } from './lessons/storageRace'
 import { columnStorage } from './lessons/columnStorage'
 import { vectorIndex } from './lessons/vectorIndex'
+import { compatibility } from './lessons/ch5Compat'
+import { binaryEncoding } from './lessons/ch5Binary'
+import { writerReader } from './lessons/ch5Schemas'
+import { dataflow } from './lessons/ch5Dataflow'
 
-const ALL = [oltpOlap, derivedData, cloudVsSelf, oneOrMany, homeTimelines, percentiles, faultTolerance, scaling, docVsRelational, graphModels, eventSourcing, declarative, simplestDb, lsmTree, bloomFilter, bTree, storageRace, columnStorage, vectorIndex]
+const ALL = [oltpOlap, derivedData, cloudVsSelf, oneOrMany, homeTimelines, percentiles, faultTolerance, scaling, docVsRelational, graphModels, eventSourcing, declarative, simplestDb, lsmTree, bloomFilter, bTree, storageRace, columnStorage, vectorIndex, compatibility, binaryEncoding, writerReader, dataflow]
 export const LESSONS = Object.fromEntries(ALL.map((l) => [l.id, l]))
 export const ORDER = ALL.map((l) => l.id)
 
@@ -66,7 +70,15 @@ export const ARCS = [
           { id: 'vector-index', num: '4.7', title: 'Vector indexes: search by meaning' },
         ],
       },
-      { n: 5, title: 'Encoding & evolution', hook: 'JSON, Protobuf, Avro, and how schemas change without breaking things' },
+      {
+        n: 5, title: 'Encoding & evolution', hook: 'JSON, Protobuf, Avro, and how schemas change without breaking things',
+        lessons: [
+          { id: 'compatibility', num: '5.1', title: 'Compatibility: old code meets new data' },
+          { id: 'binary-encoding', num: '5.2', title: 'Binary encodings: same record, fewer bytes' },
+          { id: 'writer-reader', num: '5.3', title: 'Writer\u2019s and reader\u2019s schema: two schemas, one record' },
+          { id: 'dataflow', num: '5.4', title: 'Dataflow: who reads your bytes later?' },
+        ],
+      },
     ],
   },
   {

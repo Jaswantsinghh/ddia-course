@@ -1,0 +1,125 @@
+// Lesson 5.3: Avro-style encoding, the writer's and the reader's schema, defaults and aliases,
+// and how a reader learns the writer's schema.
+// Original explanations and dataset; concepts follow DDIA (2nd ed.) Chapter 5,
+// "Avro" and "The writer's schema and the reader's schema".
+import { useSchemas } from '../sim/ch5Schemas'
+import Ch5SchemasStage from '../stage/Ch5SchemasStage'
+
+export const writerReader = {
+  id: 'writer-reader',
+  store: useSchemas,
+  Stage: Ch5SchemasStage,
+  chapter: 5,
+  num: '5.3',
+  title: 'Writer\'s and reader\'s schema: two schemas, one record',
+  blurb: 'Decode bytes that carry no field names, with several different readers, and see which ones survive.',
+  minutes: 12,
+  steps: [
+    {
+      kind: 'info',
+      eyebrow: 'No labels at all',
+      title: 'No names, no tags',
+      body: `In lesson 5.2 the tag-based encoding beat JSON by replacing each field name with a tag number. This lesson uses a format that drops the tags too. It works like **Avro**, a format popular for big data files.\n\nThe bytes hold **values only**, one after another, in the order the schema lists them. The schema at the top left is the **writer's schema**: the one used when the record was encoded.`,
+      enter: (db) => db.reset(),
+    },
+    {
+      kind: 'do',
+      eyebrow: 'Encode',
+      title: 'Write the parcel',
+      stage: { focus: 'bytes' },
+      body: `Encode the same parcel as before. Text values start with their length; the list of stops starts with how many items it has and finishes with an end marker (0).\n\nCompare the size with the 25 bytes from lesson 5.2.`,
+      actions: [
+        { label: 'encode with the writer\'s schema', run: (db) => db.encode(), once: true, accent: 'amber' },
+      ],
+      goal: (s) => !!s.groups,
+      goalText: 'Encode the record',
+    },
+    {
+      kind: 'do',
+      eyebrow: 'The catch',
+      title: 'Decode it without the writer\'s schema',
+      stage: { focus: 'reader' },
+      enter: (db) => { if (!db.groups) db.seed() },
+      body: `Nothing in the bytes says which value is which. Now imagine some code that doesn't have the writer's schema. An older version of it listed the weight first, so that's the layout it assumes.\n\nDecode the bytes that way and read the result.`,
+      actions: [
+        { label: 'decode with a guessed field order', run: (db) => db.decode('noSchema'), accent: 'rose' },
+      ],
+      goal: (s) => s.tried.includes('noSchema'),
+      goalText: 'Try decoding without the writer\'s schema',
+    },
+    {
+      kind: 'info',
+      eyebrow: 'Name it',
+      title: 'Two schemas meet',
+      stage: { focus: 'writer' },
+      enter: (db) => { if (!db.groups) db.seed() },
+      body: `The guess read the first byte, 7 (really the length of "PX-4471"), as a weight of 7 g. Next it expected a text length and got the letter P, which is stored as the number 80. So it tried to read 80 bytes of text and fell off the end. A crash is the lucky outcome: a wrong guess that happened to fit would hand you wrong data silently.\n\nSo decoding takes **two schemas**:\n\n1. The **writer's schema** says which value is which, in what order. The decoder walks the bytes with it.\n2. The **reader's schema** is what the decoding code expects. It picks out its own fields **by name**.\n\nThe two don't have to be identical, only **compatible**.`,
+    },
+    {
+      kind: 'do',
+      eyebrow: 'Adding fields',
+      title: 'New fields, with and without a default',
+      stage: { focus: 'reader' },
+      enter: (db) => { if (!db.groups) db.seed() },
+      body: `Each reader from here on is a **separate variant** of v1 with one change. Decode the parcel with two of them:\n\n- **Reader A** adds \`note\`, with a **default** of empty text.\n- **Reader B** adds \`insuredPence\`, with no default.`,
+      actions: [
+        { label: 'decode with reader A', run: (db) => db.decode('note') },
+        { label: 'decode with reader B', run: (db) => db.decode('insured') },
+      ],
+      goal: (s) => s.tried.includes('note') && s.tried.includes('insured'),
+      goalText: 'Decode with both readers',
+    },
+    {
+      kind: 'do',
+      eyebrow: 'Removing and renaming',
+      title: 'Fewer fields, a new name, and old code',
+      stage: { focus: 'reader' },
+      enter: (db) => { if (!db.groups) db.seed() },
+      body: `Two more variants of v1, plus one case the other way round:\n\n- **Reader C** has no \`weightGrams\`.\n- **Reader D** renames \`stops\` to \`route\` and lists the old name as an **alias**: "this field used to be called stops". (It has no note; that was reader A.)\n- Last, newer code that writes **without** the weight, read by an **old v1 reader**. Watch the writer's schema change at the top left.`,
+      actions: [
+        { label: 'decode with reader C', run: (db) => db.decode('drop') },
+        { label: 'decode with reader D', run: (db) => db.decode('alias') },
+        { label: 'v1 reads a record written without the weight', run: (db) => db.decode('oldReader') },
+      ],
+      goal: (s) => ['drop', 'alias', 'oldReader'].every((k) => s.tried.includes(k)),
+      goalText: 'Try all three',
+    },
+    {
+      kind: 'info',
+      eyebrow: 'The rules',
+      title: 'Defaults make evolution safe',
+      body: `What you just saw boils down to a few rules:\n\n- A field the reader **doesn't want** is skipped (reader C skipped the weight).\n- A field the reader wants but the data **doesn't have** is filled from the reader's **default**. With no default, decoding fails (reader B, and v1 reading the weightless record).\n- A rename works with an **alias**, but only for new readers. Old readers have never heard of \`route\`.\n\nSo: **only add or remove a field if it has a default.** Then old and new code can read each other's data in both directions.`,
+    },
+    {
+      kind: 'info',
+      eyebrow: 'One more question',
+      title: 'Where does the writer\'s schema come from?',
+      stage: { view: 'where' },
+      body: `The reader always needs the exact schema the bytes were written with. How it gets that depends on where the bytes live; the three common answers are on the left.\n\nIn every case the schema is shipped **once**, not with every record: once per file, once per connection, or once per schema version in the registry (a row carries only the number, like 4).`,
+    },
+    {
+      kind: 'choice',
+      eyebrow: 'Check yourself',
+      title: 'Why did old code fail?',
+      body: `In step 6, v1 failed to read a record written by newer code that had dropped \`weightGrams\`. What would have let v1 read it?`,
+      options: [
+        { t: 'Writing the weight as 0 in the new records', why: 'That would work, but only by keeping the field. The question is how to remove it safely.' },
+        { t: 'A default for weightGrams in v1\'s schema', ok: true },
+        { t: 'Matching fields by position, not by name', why: 'Position is exactly what broke the guessed decode. Matching by name is what makes evolution possible.' },
+      ],
+      explain: `With a default, the old reader fills the gap itself. That's why the rule is to only remove a field that **had a default** in every schema still in use.`,
+    },
+    {
+      kind: 'done',
+      title: 'You decoded bytes with no labels at all.',
+      body: `With no tags in the bytes, the schema carries everything the bytes leave out, so the writer's schema has to travel with the data somehow. Next: who will read your bytes, and when. Sometimes it's code that hasn't been written yet.`,
+      recap: [
+        'Avro-style bytes hold values only, in schema order',
+        'Decoding needs the writer\'s schema; fields then match the reader\'s by name',
+        'Missing fields come from the reader\'s default, or decoding fails',
+        'Only add or remove fields that have a default',
+        'The writer\'s schema travels once per file, version or connection',
+      ],
+    },
+  ],
+}
