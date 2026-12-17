@@ -5,6 +5,7 @@ import { create } from 'zustand'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 export const STORES = ['North', 'South', 'East', 'West']
+export const SHOPPERS = 5
 
 // deterministic pseudo-random so the shop looks the same every time
 let seed = 7
@@ -16,7 +17,7 @@ const makeRows = () => {
 
 const initial = () => ({
   rows: makeRows(),
-  hot: [],            // recent point queries: { key, id, kind }
+  hot: [],            // recent point queries: { key, id, kind, who, manual }
   lat: Array(48).fill(4),
   scan: null,         // { where: 'oltp' | 'wh', pos, sums }
   result: null,       // { where, sums, secs, version }
@@ -63,13 +64,13 @@ export const useWork = create((set, get) => ({
     const s = get()
     const row = s.rows[Math.floor(Math.random() * s.rows.length)]
     const kind = Math.random() < 0.72 ? 'get' : 'upd'
-    get().touch(row.id, kind)
+    get().touch(row.id, kind, Math.floor(Math.random() * SHOPPERS), false)
   },
 
-  touch: (id, kind) => {
+  touch: (id, kind, who = -1, manual = true) => {
     const ms = get().latencyNow()
     const key = hotKey++
-    set((s) => ({ hot: [...s.hot.slice(-5), { key, id, kind }], lat: [...s.lat.slice(1), ms], slow: s.slow + (ms > 60 ? 1 : 0) }))
+    set((s) => ({ hot: [...s.hot.slice(-5), { key, id, kind, who, manual }], lat: [...s.lat.slice(1), ms], slow: s.slow + (ms > 60 ? 1 : 0) }))
     setTimeout(() => set((s) => ({ hot: s.hot.filter((h) => h.key !== key) })), 650)
     return ms
   },

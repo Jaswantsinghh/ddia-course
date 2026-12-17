@@ -10,7 +10,7 @@ export const oneOrMany = {
   Stage: Ch1NodesStage,
   chapter: 1,
   num: '1.4',
-  title: 'One machine or many?',
+  title: 'Distributed systems: one machine or many?',
   blurb: 'Add servers around the world, crash them, cut the cables between them. See what spreading out gives you, and what it costs.',
   minutes: 12,
   steps: [
@@ -145,8 +145,8 @@ export const oneOrMany = {
     },
     {
       kind: 'done',
-      title: 'Spread out when you must, stay simple when you can.',
-      body: `That's the end of Chapter 1. Every later chapter takes a closer look at one of these trade-offs.`,
+      title: 'Chapter 1, taken apart.',
+      body: `That's Chapter 1: spread out when you must, stay simple when you can. Chapters 2 and 3 are still being built, so next you'll jump ahead to Chapter 4 and build a database out of a single file.`,
       recap: [
         'Spread out for shorter waits, surviving crashes, growth, or the law',
         'One machine is simpler, often cheaper, and sometimes faster',

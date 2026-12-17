@@ -22,7 +22,7 @@ export const lsmTree = {
   Stage: LsmStage,
   chapter: 4,
   num: '4.2',
-  title: 'Sorted files & the LSM-tree',
+  title: 'LSM-trees: sort, buffer, merge',
   blurb: 'Keep the data sorted, buffer writes in memory, merge files in the background. The design behind RocksDB and Cassandra.',
   minutes: 12,
   steps: [

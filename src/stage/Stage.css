@@ -34,8 +34,8 @@
 .panel-t { font-weight: 600; font-size: 14px; letter-spacing: .01em; }
 .panel-sub { font-family: var(--f-mono); font-size: 11px; color: var(--text-3); }
 .chip {
-  font-family: var(--f-mono); font-size: 10px; font-weight: 700; letter-spacing: .14em;
-  padding: 3px 7px; border-radius: 5px;
+  font-family: var(--f-mono); font-size: 10.5px; font-weight: 600; letter-spacing: .04em;
+  padding: 3px 7px; border-radius: 6px;
 }
 .chip-amber { color: var(--amber); background: #ffb54714; border: 1px solid #ffb54744; }
 .chip-violet { color: var(--violet); background: #a78bfa14; border: 1px solid #a78bfa44; }

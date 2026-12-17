@@ -12,7 +12,7 @@ export const storageRace = {
   Stage: RaceStage,
   chapter: 4,
   num: '4.5',
-  title: 'The race: LSM vs B-tree',
+  title: 'LSM vs B-tree: the race',
   blurb: 'Same workload, two engines, side by side. Writes, reads, ranges and deletes, and why "it depends" is the honest answer.',
   minutes: 13,
   steps: [

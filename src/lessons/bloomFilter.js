@@ -19,7 +19,7 @@ export const bloomFilter = {
   Stage: BloomStage,
   chapter: 4,
   num: '4.3',
-  title: 'Bloom filters: skipping files you don’t need',
+  title: 'Bloom filters: skip files you don’t need',
   blurb: 'A few bits per key that can say “definitely not here” and save a disk read. Then: how LSM engines pick what to merge.',
   minutes: 11,
   steps: [
@@ -193,7 +193,7 @@ export const bloomFilter = {
     },
     {
       kind: 'done',
-      title: 'You can skip files you’ve never opened.',
+      title: 'You taught the LSM-tree to say no.',
       body: `A handful of bits per key, a few hash functions, and a one-sided guarantee: the trick that keeps LSM reads fast.`,
       recap: [
         'A Bloom filter hashes each key to a few bits and sets them; checking reads the same bits',

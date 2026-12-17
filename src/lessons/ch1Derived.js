@@ -11,7 +11,7 @@ export const derivedData = {
   Stage: Ch1DerivedStage,
   chapter: 1,
   num: '1.2',
-  title: 'The source of truth',
+  title: 'Derived data: the original and its copies',
   blurb: 'One database holds the facts. Caches, search indexes and dashboards are copies you can throw away and rebuild.',
   minutes: 9,
   steps: [
@@ -113,7 +113,7 @@ export const derivedData = {
     },
     {
       kind: 'done',
-      title: 'You can tell the original from the copies.',
+      title: 'You kept one source of truth.',
       body: `Analytics warehouses, caches and search indexes are all derived data. Later chapters look at the pipelines that keep them up to date.`,
       recap: [
         'The system of record holds each fact once and is written first',

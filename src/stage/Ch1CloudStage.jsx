@@ -83,9 +83,18 @@ function CostChart() {
   for (let h = 0; h <= upto; h++) ipts.push(`${x(h)},${y(servers(load[h]) * 10)}`, `${x(h + 1)},${y(servers(load[h]) * 10)}`)
   const idle = ipts.length ? `${x(0)},${y(owned * 10)} ${x(upto + 1)},${y(owned * 10)} ${ipts.slice().reverse().join(' ')}` : ''
   const quiet = load.reduce((m, v, h) => (v < load[m] ? h : m), 0)
+  const empty = !res
+  const ghost = SHAPES.steady.load.map((v, h) => `${x(h + 0.5)},${y(v)}`).join(' ')
   return (
     <div className="c1-chart">
       <div className="c1-chart-plot">
+        {empty && (
+          <div className="c1-chart-empty">
+            <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none"><polyline points={ghost} className="c1-ghost-line" /></svg>
+            <div className="c1-chart-empty-t">Run a day to see the bill</div>
+            <div className="c1-chart-empty-s mono">The dashed line is roughly what a steady day of traffic looks like.</div>
+          </div>
+        )}
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
           <defs>
             <pattern id="c1-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#ff5d8f" strokeOpacity=".45" strokeWidth="2" /></pattern>
@@ -131,7 +140,7 @@ function Cost() {
           <div className="c1-bill-today">
             {[['own', 'Own servers', '$1.00 per server-hour'], ['cloud', 'Cloud, on demand', '$1.90 per server-hour']].map(([k, l, sub]) => (
               <div key={k} className={`c1-bill-row ${r?.done && ((k === 'own') === (r.own < r.cloud)) ? 'is-win' : ''}`}>
-                <div className="c1-bill-l mono"><span>{l}</span><b>${r ? Math.round(r[k]) : 0}</b></div>
+                <div className="c1-bill-l mono"><span>{l}</span><b>{r ? `$${Math.round(r[k])}` : '—'}</b></div>
                 <div className="c1-bill-t"><motion.i animate={{ width: r ? `${(r[k] / max) * 100}%` : '0%' }} transition={{ duration: 0.15 }} /></div>
                 <div className="c1-bill-s mono">{sub}{r?.done && ((k === 'own') === (r.own < r.cloud)) ? ' · cheaper today' : ''}</div>
               </div>
@@ -169,7 +178,7 @@ function Disagg() {
       <div className={`panel c1-trad ${trad.up ? '' : 'is-down'}`}>
         <div className="panel-h"><span className="panel-t">Classic: one box</span><span className="panel-sub">compute and disk together</span></div>
         <div className="c1-box">
-          <div className="c1-box-cpu mono"><span className="chip chip-violet">RAM</span> CPU and memory</div>
+          <div className="c1-box-cpu mono"><span className="chip chip-cyan">CPU</span><span className="chip chip-violet">RAM</span> does the work</div>
           <div className="c1-box-disk">
             <span className="mono"><span className="chip chip-amber">DISK</span> local disk with the data</span>
             <div className="c1-files">{files.map((f) => <i key={f} />)}</div>
@@ -181,7 +190,7 @@ function Disagg() {
       <div className="panel c1-cn">
         <div className="panel-h"><span className="panel-t">Cloud native: storage and compute apart</span></div>
         <div className="c1-cn-body">
-          <div className="c1-cn-row-l mono">Compute nodes (hold no data of their own)</div>
+          <div className="c1-cn-row-l mono"><span className="chip chip-cyan">CPU</span> Compute nodes (hold no data of their own)</div>
           <div className="c1-cn-nodes">
             <AnimatePresence initial={false}>
               {nodes.map((n) => (
@@ -225,17 +234,17 @@ function Meters({ mode }) {
     return (
       <div className="meters">
         <div className="meter"><div className="meter-l">hour</div><div className="meter-n">{s.hour < 0 ? '—' : String(s.hour + 1).padStart(2, '0')}<small> / 24</small></div><div className="meter-s">{SHAPES[s.shape].name}</div></div>
-        <div className={`meter ${r?.idle ? 'is-cost' : ''}`}><div className="meter-l">idle server-hours</div><div className="meter-n">{r ? r.idle : '—'}</div><div className="meter-s">owned, paid for, unused</div></div>
-        <div className="meter"><div className="meter-l">cheaper today</div><div className="meter-n" style={{ fontSize: 20 }}>{r?.done ? (r.own < r.cloud ? 'own servers' : 'cloud') : '—'}</div><div className="meter-s">{r?.done ? `by $${Math.abs(Math.round(r.own - r.cloud))}` : 'run a day'}</div></div>
+        <div className={`meter ${r?.idle ? 'is-warn' : ''}`}><div className="meter-l">idle server-hours</div><div className="meter-n">{r ? r.idle : '—'}</div><div className="meter-s">owned, paid for, unused</div></div>
+        <div className={`meter ${r?.done ? 'is-fast' : ''}`}><div className="meter-l">cheaper today</div><div className="meter-n" style={{ fontSize: 20 }}>{r?.done ? (r.own < r.cloud ? 'own servers' : 'cloud') : '—'}</div><div className="meter-s">{r?.done ? `by $${Math.abs(Math.round(r.own - r.cloud))}` : 'run a day'}</div></div>
       </div>
     )
   }
   const up = s.nodes.filter((n) => n.up).length
   return (
     <div className="meters">
-      <div className={`meter ${s.trad.up ? '' : 'is-cost'}`}><div className="meter-l">classic box</div><div className="meter-n" style={{ fontSize: 20 }}>{s.trad.up ? (s.trad.restored ? 'restored' : 'online') : 'restoring'}</div><div className="meter-s">{s.trad.restored ? 'lost writes since the backup' : `crashes: ${s.trad.crashes}`}</div></div>
-      <div className="meter"><div className="meter-l">compute nodes</div><div className="meter-n">{up}</div><div className="meter-s">peak {s.scaledMax} · crashes survived {s.cnCrashes}</div></div>
-      <div className="meter"><div className="meter-l">files lost (cloud native)</div><div className="meter-n">0</div><div className="meter-s">object storage keeps them</div></div>
+      <div className={`meter ${s.trad.up ? (s.trad.restored ? 'is-warn' : '') : 'is-cost'}`}><div className="meter-l">classic box</div><div className="meter-n" style={{ fontSize: 20 }}>{s.trad.up ? (s.trad.restored ? 'restored' : 'online') : 'restoring'}</div><div className="meter-s">{s.trad.restored ? 'lost writes since the backup' : `crashes: ${s.trad.crashes}`}</div></div>
+      <div className="meter is-fast"><div className="meter-l">compute nodes</div><div className="meter-n">{up}</div><div className="meter-s">peak {s.scaledMax} · crashes survived {s.cnCrashes}</div></div>
+      <div className="meter is-fast"><div className="meter-l">files lost (cloud native)</div><div className="meter-n">0</div><div className="meter-s">object storage keeps them</div></div>
     </div>
   )
 }

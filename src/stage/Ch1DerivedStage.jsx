@@ -28,8 +28,8 @@ function Source() {
   return (
     <div className={`panel c1-src ${op?.type === 'write' ? 'is-writing' : ''} ${lost ? 'is-lost' : ''}`}>
       <div className="panel-h">
-        <span className="chip chip-amber">SOURCE</span><span className="panel-t">System of record</span>
-        <span className="panel-sub">every fact once · written here first</span>
+        <span className="panel-t">System of record</span>
+        <span className="panel-sub">the original · every fact once, written here first</span>
       </div>
       <div className="c1-src-body">
         <div className="c1-src-head mono"><span>id</span><span>name</span><span>price</span></div>
@@ -99,7 +99,7 @@ function Derived({ which, title, sub, children }) {
   return (
     <div className={`panel c1-der ${lost ? 'is-lost' : ''} ${pulsing ? 'is-pulse' : ''} ${op?.type === 'rebuild' && op.which === which ? 'is-rebuild' : ''}`}>
       <div className="panel-h c1-der-h">
-        <span className="chip chip-cyan">DERIVED</span><span className="panel-t">{title}</span><span className="panel-sub">{sub}</span><Badge which={which} />
+        <span className="panel-t">{title}</span><span className="panel-sub">{sub}</span><Badge which={which} />
       </div>
       <div className="c1-der-body">
         {lost ? <div className="c1-der-gone mono">✕ dropped</div> : children}
@@ -153,7 +153,7 @@ function Meters() {
   return (
     <div className="meters">
       <div className={`meter ${s.lost.source ? 'is-cost' : ''}`}><div className="meter-l">source of truth</div><div className="meter-n">{s.lost.source ? '✕' : s.source.length}<small> {s.lost.source ? 'lost' : 'facts'}</small></div><div className="meter-s">{s.lost.source ? 'the only full copy' : 'authoritative'}</div></div>
-      <div className={`meter ${inSync === 3 ? '' : 'is-cost'}`}><div className="meter-l">derived in sync</div><div className="meter-n">{inSync}<small> of 3</small></div><div className="meter-s">{inSync === 3 ? 'all agree with source' : 'some disagree or are missing'}</div></div>
+      <div className={`meter ${inSync === 3 ? 'is-fast' : 'is-cost'}`}><div className="meter-l">derived in sync</div><div className="meter-n">{inSync}<small> of 3</small></div><div className="meter-s">{inSync === 3 ? 'all agree with source' : 'some disagree or are missing'}</div></div>
       <div className={`meter ${d.total ? 'is-cost' : ''}`}><div className="meter-l">stale values</div><div className="meter-n">{d.total}</div><div className="meter-s">copies that disagree with source</div></div>
     </div>
   )
@@ -167,9 +167,9 @@ export default function Ch1DerivedStage() {
         <Source />
         <Fan />
         <div className="c1-der-col">
-          <Derived which="cache" title="Cache" sub="popular items only"><CacheBody /></Derived>
-          <Derived which="index" title="Search index" sub="word → ids"><IndexBody /></Derived>
-          <Derived which="stats" title="Analytics" sub="summary"><StatsBody /></Derived>
+          <Derived which="cache" title="Cache" sub="derived · popular items only"><CacheBody /></Derived>
+          <Derived which="index" title="Search index" sub="derived · word → ids"><IndexBody /></Derived>
+          <Derived which="stats" title="Analytics" sub="derived · summary"><StatsBody /></Derived>
         </div>
       </div>
       <div className="stage-bottom">

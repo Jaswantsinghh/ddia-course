@@ -13,7 +13,7 @@ export const cloudVsSelf = {
   Stage: Ch1CloudStage,
   chapter: 1,
   num: '1.3',
-  title: 'Cloud or your own servers?',
+  title: 'Cloud vs self-hosted: rent or own?',
   blurb: 'Build or buy, rent or own. Simulate a day of traffic and see when the cloud saves money and when it costs more.',
   minutes: 11,
   steps: [
@@ -135,7 +135,7 @@ export const cloudVsSelf = {
     },
     {
       kind: 'done',
-      title: 'Rent, own, or a bit of both.',
+      title: 'You priced the cloud.',
       body: `There's no universal answer, only trade-offs you now know how to weigh. Most companies end up with a mix.`,
       recap: [
         'The spectrum runs from doing everything yourself to paying for a finished service',

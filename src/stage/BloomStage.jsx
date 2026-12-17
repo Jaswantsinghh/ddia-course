@@ -263,7 +263,7 @@ function TuneChart() {
   const p = theoryFP(bpk, bestK(bpk))
   return (
     <div className="panel bl-tune">
-      <div className="panel-h"><span className="chip chip-cyan">MODEL</span><span className="panel-t">false-positive rate vs bits per key</span><span className="panel-sub">hashes chosen optimally</span></div>
+      <div className="panel-h"><span className="panel-t">false-positive rate vs bits per key</span><span className="panel-sub">hashes chosen optimally</span></div>
       <svg className="bl-chart" viewBox={`0 0 ${CW} ${CH}`}>
         {[0, -1, -2, -3, -4].map((e) => (
           <g key={e}>
@@ -298,7 +298,7 @@ function TrialGrid() {
   const fpSoFar = cells.reduce((a, b) => a + b, 0)
   return (
     <div className="panel bl-trialp">
-      <div className="panel-h"><span className="chip chip-amber">BENCH</span><span className="panel-t">1,000 lookups of missing keys</span>
+      <div className="panel-h"><span className="panel-t">1,000 lookups of missing keys</span>
         <span className="panel-sub">{trial ? `${trial.n} keys · ${trial.bpk * trial.n} bits · ${trial.k} hashes` : `filter of 400 keys at ${bpk} bits/key`}</span></div>
       <div className="bl-grid1k">
         {Array.from({ length: 1000 }, (_, i) => <span key={i} className={i < cells.length ? (cells[i] ? 'is-fp' : 'is-no') : ''} />)}
@@ -332,7 +332,7 @@ function Tiers({ focus }) {
   return (
     <div className="bl-tiers">
       <div className={`panel bl-tier ${f('size')}`}>
-        <div className="panel-h"><span className="chip chip-amber">STRATEGY</span><span className="panel-t">size-tiered</span><span className="panel-sub">cheap writes</span></div>
+        <div className="panel-h"><span className="panel-t">size-tiered</span><span className="panel-sub">cheap writes</span></div>
         <div className="bl-st">
           {[[1, 1, 1, 1], [4, 4], [16]].map((row, r) => (
             <div key={r} className="bl-st-row">
@@ -351,7 +351,7 @@ function Tiers({ focus }) {
         </ul>
       </div>
       <div className={`panel bl-tier ${f('level')}`}>
-        <div className="panel-h"><span className="chip chip-amber">STRATEGY</span><span className="panel-t">leveled</span><span className="panel-sub">cheap reads</span></div>
+        <div className="panel-h"><span className="panel-t">leveled</span><span className="panel-sub">cheap reads</span></div>
         <div className="bl-st">
           {[[['a–z', 'a–z', 'a–z']], [['a–m', 'n–z']], [['a–f', 'g–m', 'n–s', 't–z']], [['a–c', 'd–f', 'g–i', 'j–m', 'n–p', 'q–s', 't–v', 'w–z']]].map(([row], r) => (
             <div key={r} className="bl-st-row">

@@ -84,3 +84,5 @@
 .credit p + p { margin-top: 10px; }
 .credit a { color: var(--cyan-dim); text-underline-offset: 3px; }
 .credit a:hover { color: var(--cyan); }
+.hero-alt { flex-basis: 100%; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; font-size: 14px; color: var(--cyan-dim); text-decoration: underline; text-underline-offset: 3px; }
+.hero-alt:hover { color: var(--cyan); }

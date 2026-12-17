@@ -12,7 +12,7 @@ export const vectorIndex = {
   Stage: VectorStage,
   chapter: 4,
   num: '4.7',
-  title: 'Vector indexes & semantic search',
+  title: 'Vector indexes: search by meaning',
   blurb: 'Search by meaning, not by words: turn text into points in space, then find the nearest ones fast with IVF and HNSW.',
   minutes: 14,
   steps: [
@@ -144,7 +144,7 @@ export const vectorIndex = {
       kind: 'do',
       eyebrow: 'HNSW index',
       title: 'Hop to the answer',
-      body: `A search starts at the top layer's entry point and **hops greedily**: move to whichever neighbour is closest to the query, and when no neighbour is closer, **drop down a layer** and continue. On the bottom layer it looks around a little to collect the top 3.\n\nWatch the ring hop and the layer ladder on the right.\n\nOn 34 points HNSW checks about as many as IVF. The win shows up with size: each layer skips most of the data, so checks grow very slowly as data grows. The panel on the right shows typical numbers at a **billion** vectors.`,
+      body: `A search starts at the top layer's entry point and **hops greedily**: move to whichever neighbour is closest to the query, and when no neighbour is closer, **drop down a layer** and continue. On the bottom layer it looks around a little to collect the top 3.\n\nWatch the ring hop and the layer ladder on the right.\n\nOn 34 points HNSW checks about as many as IVF. The win shows up with size: each layer skips most of the data, so checks grow very slowly as data grows. The first meter shows typical numbers at a **billion** vectors.`,
       stage: { mode: 'hnsw' },
       actions: [
         { label: 'nearest 3 to "puppy"  -- hnsw', run: (db) => db.hnsw('puppy') },
@@ -170,7 +170,7 @@ export const vectorIndex = {
     {
       kind: 'done',
       title: 'Chapter 4, taken apart.',
-      body: `From an append-only log to semantic search: you've now seen how storage engines find data **by key, by range, by column and by meaning**.`,
+      body: `From an append-only log to semantic search: you've now seen how storage engines find data **by key, by range, by column and by meaning**.\n\nChapters 2, 3 and 5 onward are being built in the open. Star or watch the repo on GitHub to hear when the next one lands.`,
       recap: [
         'Inverted indexes map each word to the pages containing it',
         'Embeddings put similar meanings close together in space',

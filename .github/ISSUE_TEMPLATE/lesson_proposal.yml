@@ -1,0 +1,22 @@
+name: Lesson proposal
+description: Propose a new interactive lesson
+labels: [lesson]
+body:
+  - type: input
+    id: chapter
+    attributes: { label: Chapter and topic, placeholder: "e.g. Ch6: replication lag" }
+    validations: { required: true }
+  - type: textarea
+    id: do
+    attributes: { label: What does the learner do in the simulation?, description: "The action they take and what they see happen." }
+    validations: { required: true }
+  - type: textarea
+    id: misconception
+    attributes: { label: What misconception does it fix? }
+  - type: checkboxes
+    id: original
+    attributes:
+      label: Originality
+      options:
+        - label: All text and visuals will be my own. Nothing copied from the book.
+          required: true

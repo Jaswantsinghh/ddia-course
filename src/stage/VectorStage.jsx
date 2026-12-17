@@ -1,5 +1,6 @@
 // Stage for lesson 4.7: keyword search over an inverted index (mode 'text'), then a 2-D
 // "embedding space" (modes 'space' | 'ivf' | 'hnsw') with flat, IVF and HNSW nearest-neighbour search.
+import { useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   useVec, POINTS, GROUPS, CENTROIDS, CELL_OF, LAYERS, EDGES, voronoiCell, dist, DOCS, INVERTED, K,
@@ -17,6 +18,36 @@ const GROUP_CENTERS = Object.keys(GROUPS).map((g) => {
   return { g, x: ps.reduce((a, p) => a + p.x, 0) / ps.length, y: Math.min(...ps.map((p) => p.y)) - 6 }
 })
 
+/* ── label placement: try right / left / above / below each dot and keep the first spot that
+   overlaps no dot, no query marker and no label already placed. The query label goes first. ── */
+const CHAR_W = 1.62 // ≈ advance of the 2.7-unit mono font
+const overlaps = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0
+function placeLabels(q) {
+  const dots = POINTS.map((p) => ({ id: p.id, x0: X(p.x) - 2.4, x1: X(p.x) + 2.4, y0: p.y - 2.4, y1: p.y + 2.4 }))
+  const placed = []
+  if (q) placed.push({ x0: X(q.x) - 3, x1: X(q.x) + 3, y0: q.y - 3, y1: q.y + 3 })
+  const free = (r, self) => !dots.some((d) => d.id !== self && overlaps(r, d)) && !placed.some((b) => overlaps(r, b))
+  const box = (x, y, w, h) => ({ x0: x - 0.3, x1: x + w + 0.3, y0: y - h, y1: y + 0.8 })
+  const out = { pts: {} }
+  if (q) {
+    const w = (q.label.length + 2) * 1.85, cx = X(q.x)
+    const cands = [[cx - w / 2, q.y - 4.4], [cx - w / 2, q.y + 6.6], [cx + 3.6, q.y + 1], [cx - 3.6 - w, q.y + 1]]
+    const pick = cands.find(([x, y]) => free(box(x, y, w, 3)) && x >= -4 && x + w <= X(100) + 6) || cands[0]
+    placed.push(box(pick[0], pick[1], w, 3))
+    out.q = { x: pick[0], y: pick[1] }
+  }
+  // dots nearest the query get first choice of spot
+  const order = [...POINTS].sort((a, b) => (q ? dist(q, a) - dist(q, b) : a.id - b.id))
+  order.forEach((p) => {
+    const w = p.w.length * CHAR_W, px = X(p.x)
+    const cands = [[px + 2.4, p.y + 1], [px - 2.4 - w, p.y + 1], [px - w / 2, p.y - 2.8], [px - w / 2, p.y + 5]]
+    const pick = cands.find(([x, y]) => free(box(x, y, w, 2.6), p.id)) || cands[0]
+    placed.push(box(pick[0], pick[1], w, 2.6))
+    out.pts[p.id] = { x: pick[0], y: pick[1] }
+  })
+  return out
+}
+
 /* ───────────── keyword search ───────────── */
 function TextView() {
   const op = useVec((s) => s.op)
@@ -26,7 +57,7 @@ function TextView() {
   return (
     <div className="vec-top vec-text">
       <div className="panel disk vec-docs">
-        <div className="panel-h"><span className="chip chip-amber">DOCS</span><span className="panel-t">help-centre pages</span><span className="panel-sub">{DOCS.length} documents</span></div>
+        <div className="panel-h"><span className="chip chip-amber">DISK</span><span className="panel-t">help-centre pages</span><span className="panel-sub">{DOCS.length} documents</span></div>
         <div className="vec-docs-body">
           {DOCS.map((d, i) => {
             const words = d.split(' ')
@@ -48,7 +79,7 @@ function TextView() {
         </div>
       </div>
       <div className="panel vec-inv">
-        <div className="panel-h"><span className="chip chip-cyan">INDEX</span><span className="panel-t">inverted index</span><span className="panel-sub">word → sorted list of pages</span></div>
+        <div className="panel-h"><span className="chip chip-amber">DISK</span><span className="panel-t">inverted index</span><span className="panel-sub">word → sorted list of pages</span></div>
         <div className="vec-inv-body">
           {INVERTED.map(([t, list]) => {
             const ti = kw ? kw.terms.indexOf(t) : -1
@@ -106,6 +137,7 @@ function SpaceMap({ mode }) {
 
   const curLine = op?.type === 'flat' ? POINTS[op.i] : op?.type === 'ivfScan' ? POINTS[op.i] : null
   const centLine = op?.type === 'ivfCent' ? CENTROIDS[op.c] : null
+  const labels = useMemo(() => placeLabels(q), [q])
   const showLines = q && op?.type !== 'stripe' && op?.type !== 'place' && !(mode === 'hnsw' && op?.type === 'hnsw')
 
   return (
@@ -164,7 +196,7 @@ function SpaceMap({ mode }) {
       {POINTS.map((p) => (
         <g key={p.id} className={`vec-pt ${pState(p)}`}>
           <circle cx={X(p.x)} cy={p.y} r={1.25} />
-          <text x={X(p.x) + 2.2} y={p.y + 1}>{p.w}</text>
+          <text x={labels.pts[p.id].x} y={labels.pts[p.id].y}>{p.w}</text>
         </g>
       ))}
 
@@ -190,7 +222,7 @@ function SpaceMap({ mode }) {
             <motion.circle className="vec-q-drop" cx={X(q.x)} cy={q.y} initial={{ r: 22, opacity: 0.9 }} animate={{ r: 2.6, opacity: 0 }} transition={{ duration: 0.9, ease: [0.2, 0.8, 0.2, 1] }} />
             <circle className="vec-q-ring" cx={X(q.x)} cy={q.y} r={2.6} />
             <circle className="vec-q-dot" cx={X(q.x)} cy={q.y} r={1.2} />
-            <text className="vec-q-t" x={X(q.x)} y={q.y - 4}>“{q.label}”</text>
+            <text className="vec-q-t" x={labels.q.x} y={labels.q.y}>“{q.label}”</text>
           </motion.g>
         )}
       </AnimatePresence>
@@ -203,7 +235,7 @@ function SidePanel({ mode }) {
   const layerNow = op?.type === 'hnsw' ? op.trace[op.step].layer : null
   return (
     <div className="panel vec-side">
-      <div className="panel-h"><span className="chip chip-cyan">RESULT</span><span className="panel-t">nearest {K}</span></div>
+      <div className="panel-h"><span className="panel-t">Nearest {K}</span></div>
       <div className="vec-side-body">
         {mode === 'hnsw' && (
           <div className="vec-ladder">
@@ -240,30 +272,7 @@ function SidePanel({ mode }) {
             )}
           </>
         )}
-        <ScaleStrip active={last?.method || (mode === 'ivf' ? 'ivf' : mode === 'hnsw' ? 'hnsw' : 'flat')} />
       </div>
-    </div>
-  )
-}
-
-// rough checks per query at a billion vectors, with typical settings (log-scale bars)
-const AT_SCALE = [
-  { m: 'flat', l: 'Flat', n: 1e9, t: '1,000,000,000' },
-  { m: 'ivf', l: 'IVF', n: 4e5, t: '≈ 400,000' },
-  { m: 'hnsw', l: 'HNSW', n: 3e3, t: '≈ 3,000' },
-]
-function ScaleStrip({ active }) {
-  return (
-    <div className="vec-scale">
-      <div className="vec-scale-h mono">Checks per query at 1 billion vectors</div>
-      {AT_SCALE.map((r) => (
-        <div key={r.m} className={`vec-scale-r ${r.m === active ? 'is-on' : ''}`}>
-          <span className="mono">{r.l}</span>
-          <i><b style={{ width: `${(Math.log10(r.n) / 9) * 100}%` }} /></i>
-          <em className="mono">{r.t}</em>
-        </div>
-      ))}
-      <div className="vec-scale-n mono">Our 34 points are too few to show the gap; it grows with the data. Rough, typical settings.</div>
     </div>
   )
 }
@@ -291,9 +300,11 @@ function Meters({ mode }) {
   const full = POINTS.length
   return (
     <div className="meters">
-      <Mt l="dimensions" n="2" small="drawn" s="real embeddings: 768 – 3,072" />
+      {mode === 'hnsw'
+        ? <Mt l="checks at 1 billion vectors" n="≈ 3,000" small="HNSW" s="IVF ≈ 400,000 · flat 1,000,000,000" cls="is-fast" />
+        : <Mt l="dimensions" n="2" small="drawn" s="real embeddings: 768 – 3,072" />}
       <Mt l="distance checks" n={cmps ?? '—'} small={cmps ? `of ${full}` : ''}
-        s={last ? (last.method === 'flat' ? 'flat: every single vector' : 'see the 1-billion scale, right') : 'per search'}
+        s={last ? (last.method === 'flat' ? 'flat: every single vector' : (last.method === 'ivf' ? 'at 1B vectors: ≈ 400,000' : 'at 1B vectors: ≈ 3,000')) : 'per search'}
         cls={cmps == null ? '' : cmps >= full ? 'is-cost' : 'is-fast'} />
       <Mt l="recall" n={last ? `${Math.round(last.recall * 100)}%` : '—'} s={last ? (last.recall < 1 ? `${last.missed.length} true neighbour${last.missed.length > 1 ? 's' : ''} missed` : 'found the true top 3') : 'share of the true top 3 found'}
         cls={last ? (last.recall < 1 ? 'is-cost' : 'is-fast') : ''} />
@@ -310,7 +321,6 @@ export default function VectorStage({ show = {} }) {
         <div className="vec-top vec-space">
           <div className="panel vec-map-panel">
             <div className="panel-h">
-              <span className="chip chip-cyan">SPACE</span>
               <span className="panel-t">{mode === 'hnsw' ? 'HNSW: layered proximity graphs' : mode === 'ivf' ? 'IVF: the space cut into cells' : 'embedding space'}</span>
               <span className="panel-sub">near = similar meaning · 2 of ~1,000 dimensions</span>
             </div>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans:wght@400;500&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;background:#04070d}
+  .card{position:relative;width:1200px;height:630px;overflow:hidden;background:#060a12;color:#dfe8f7;font-family:'IBM Plex Sans',sans-serif;
+    background-image:linear-gradient(#16264140 1px,transparent 1px),linear-gradient(90deg,#16264140 1px,transparent 1px);background-size:40px 40px}
+  .brand{position:absolute;left:72px;top:60px;display:flex;gap:12px;align-items:center;font-family:'Instrument Serif',serif;font-style:italic;font-size:32px}
+  .brand i{width:16px;height:16px;border-radius:3px;background:#ffb547}
+  h1{position:absolute;left:72px;top:150px;margin:0;font-family:'Instrument Serif',serif;font-weight:400;font-size:112px;line-height:.92;letter-spacing:-.02em}
+  h1 em{color:#ffb547}
+  .sub{position:absolute;left:74px;top:400px;font-size:26px;color:#9fb0cc;max-width:560px;line-height:1.35}
+  .meta{position:absolute;left:74px;bottom:52px;line-height:1.7;font-family:'JetBrains Mono',monospace;font-size:18px;color:#5f7394}
+  .meta b{color:#5ee6ff;font-weight:400}
+  .log{position:absolute;right:64px;top:92px;width:400px;border:1px solid #1d3358;border-radius:16px;background:#0a1322;padding:14px 16px;font-family:'JetBrains Mono',monospace}
+  .log .h{display:flex;gap:10px;align-items:center;font-size:14px;color:#9fb0cc;padding-bottom:12px;border-bottom:1px dashed #1d3358;margin-bottom:12px}
+  .chip{font-size:11px;font-weight:600;color:#ffb547;border:1px solid #ffb54744;background:#ffb54714;padding:3px 7px;border-radius:6px}
+  .r{display:flex;gap:12px;font-size:17px;padding:8px 10px;margin-top:7px;border-radius:8px;background:#0f1d33;border:1px solid #1d3358}
+  .r .o{color:#5f7394}.r .k{color:#ffb547;font-weight:700}.r .c{color:#5f7394;margin:0 -10px}
+  .r.n{border-color:#ffb547;box-shadow:0 0 0 1px #ffb547}
+  .r.f{opacity:.35}.r.f2{opacity:.6}
+  .eof{margin-top:10px;font-size:12px;color:#5f7394}.eof i{display:inline-block;width:8px;height:15px;background:#ffb547;vertical-align:-3px;margin-right:8px}
+</style></head><body>
+<div class="card" id="card">
+  <div class="brand"><i></i>Internals</div>
+  <h1>Data systems,<br><em>taken apart.</em></h1>
+  <div class="sub">Interactive lessons that follow <em>Designing Data-Intensive Applications</em>. Build a database, crash it, watch it recover.</div>
+  <div class="meta"><b>11 interactive lessons</b> · free · no setup<br>jaswantsinghh.github.io/ddia-course</div>
+  <div class="log">
+    <div class="h"><span class="chip">DISK</span>database.log</div>
+    <div class="r f"><span class="o">00045</span><span class="k">42</span><span class="c">,</span><span>Lisbon</span></div>
+    <div class="r f2"><span class="o">00054</span><span class="k">13</span><span class="c">,</span><span>Lagos</span></div>
+    <div class="r"><span class="o">00063</span><span class="k">28</span><span class="c">,</span><span>Seoul</span></div>
+    <div class="r"><span class="o">00072</span><span class="k">20</span><span class="c">,</span><span>Accra</span></div>
+    <div class="r"><span class="o">00081</span><span class="k">76</span><span class="c">,</span><span>Dakar</span></div>
+    <div class="r"><span class="o">00090</span><span class="k">82</span><span class="c">,</span><span>Hanoi</span></div>
+    <div class="r"><span class="o">00099</span><span class="k">95</span><span class="c">,</span><span>Oslo</span></div>
+    <div class="r n"><span class="o">00108</span><span class="k">42</span><span class="c">,</span><span>Lima</span></div>
+    <div class="eof"><i></i>append →</div>
+  </div>
+</div>
+</body></html>

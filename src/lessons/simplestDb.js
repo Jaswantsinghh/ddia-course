@@ -13,7 +13,7 @@ export const simplestDb = {
   id: 'simplest-db',
   chapter: 4,
   num: '4.1',
-  title: 'The simplest database',
+  title: 'Logs & indexes: the simplest database',
   blurb: 'Build a key-value store out of one file. Then watch it slow down, and fix it with an index.',
   minutes: 8,
   steps: [

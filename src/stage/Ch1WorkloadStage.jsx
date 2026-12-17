@@ -1,7 +1,7 @@
 // Stage for lesson 1.1: the app's orders DB (customers + latency line) → ETL pipe → data warehouse (analyst).
 import { useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useWork, STORES } from '../sim/ch1Workload'
+import { useWork, STORES, SHOPPERS } from '../sim/ch1Workload'
 import { Terminal } from './LogStage'
 import './Stage.css'
 import './Ch1Stage.css'
@@ -27,29 +27,32 @@ function Trace() {
   )
 }
 
-function Oltp() {
+function Oltp({ quiet }) {
   const rows = useWork((s) => s.rows)
   const hot = useWork((s) => s.hot)
   const scan = useWork((s) => s.scan)
   const pipe = useWork((s) => s.pipe)
-  const hotMap = Object.fromEntries(hot.map((h) => [h.id, h.kind]))
+  const shown = quiet ? hot.filter((h) => h.manual) : hot
+  const hotMap = Object.fromEntries(shown.map((h) => [h.id, h]))
+  const firing = new Set(shown.filter((h) => !h.manual).map((h) => h.who))
   const scanning = scan?.where === 'oltp'
   return (
-    <div className={`panel c1-oltp ${scanning ? 'is-strained' : ''}`}>
+    <div className={`panel c1-oltp ${scanning ? 'is-strained' : ''} ${pipe ? 'is-etl' : ''}`}>
       <div className="panel-h">
-        <span className="chip chip-cyan">APP</span><span className="panel-t">Orders database</span>
-        <span className="panel-sub">{rows.length} orders</span>
+        <span className="panel-t">Orders database</span>
+        <span className="panel-sub">used by the app · {rows.length} orders</span>
         {scanning && <span className="c1-busy-tag mono">report running…</span>}
       </div>
       <div className="c1-users mono">
-        <span className="c1-users-l">Customers</span>
-        {Array.from({ length: 7 }, (_, i) => <span key={i} className="c1-user" style={{ animationDelay: `${i * 0.31}s` }} />)}
-        <span className="c1-users-r">small reads and writes, nonstop</span>
+        <span className="c1-users-l">{SHOPPERS} shoppers</span>
+        {Array.from({ length: SHOPPERS }, (_, i) => <span key={i} className={`c1-user ${firing.has(i) ? 'is-firing' : ''}`} />)}
+        <span className="c1-users-r">{quiet ? 'waiting for you to start' : 'each dot lights up when that shopper sends a request'}</span>
       </div>
       <div className="c1-rows">
         {rows.map((r, i) => {
           const c = []
-          if (hotMap[r.id]) c.push(hotMap[r.id] === 'upd' ? 'is-upd' : 'is-get')
+          const h = hotMap[r.id]
+          if (h) c.push(h.kind === 'upd' ? 'is-upd' : 'is-get', h.manual ? 'is-mine' : '')
           if (scanning && i < scan.pos) c.push('is-scanned')
           if (scanning && i === scan.pos) c.push('is-beam')
           if (pipe?.phase === 'extract' && i <= pipe.pos) c.push('is-extracted')
@@ -115,7 +118,7 @@ function Warehouse() {
   return (
     <div className={`panel c1-wh ${scanningWh ? 'is-scanning' : ''}`}>
       <div className="panel-h">
-        <span className="chip chip-amber">ANALYTICS</span><span className="panel-t">Data warehouse</span>
+        <span className="panel-t">Data warehouse</span>
         <span className="panel-sub">read-only copy for analysts</span>
         {wh && !pipe && <span className={`c1-fresh mono ${behind ? 'is-stale' : ''}`}>{behind ? `${behind} change${behind > 1 ? 's' : ''} behind` : 'up to date'}</span>}
       </div>
@@ -166,20 +169,20 @@ function Meters() {
   const avg = Math.round(lat.slice(-8).reduce((a, b) => a + b, 0) / 8)
   return (
     <div className="meters">
-      <div className={`meter ${avg > 60 ? 'is-cost' : ''}`}><div className="meter-l">customer wait</div><div className="meter-n">{avg}<small> ms avg</small></div><div className="meter-s">{avg > 60 ? 'the app feels sluggish' : 'snappy'}</div></div>
+      <div className={`meter ${avg > 60 ? 'is-cost' : 'is-fast'}`}><div className="meter-l">customer wait</div><div className="meter-n">{avg}<small> ms avg</small></div><div className="meter-s">{avg > 60 ? 'the app feels sluggish' : 'snappy'}</div></div>
       <div className={`meter ${slow ? 'is-cost' : ''}`}><div className="meter-l">slow requests</div><div className="meter-n">{slow}</div><div className="meter-s">waited over 60 ms</div></div>
-      <div className="meter"><div className="meter-l">last report took</div><div className="meter-n">{result ? result.secs : '—'}<small> s</small></div><div className="meter-s">{result ? `on ${result.where === 'oltp' ? 'the live db' : 'the warehouse'}` : 'no reports yet'}</div></div>
+      <div className={`meter ${result ? (result.where === 'oltp' ? 'is-warn' : 'is-fast') : ''}`}><div className="meter-l">last report took</div><div className="meter-n">{result ? result.secs : '—'}<small> s</small></div><div className="meter-s">{result ? `on ${result.where === 'oltp' ? 'the live db' : 'the warehouse'}` : 'no reports yet'}</div></div>
     </div>
   )
 }
 
-export default function Ch1WorkloadStage() {
+export default function Ch1WorkloadStage({ show = {} }) {
   const term = useWork((s) => s.term)
   useEffect(() => { useWork.getState().start(); return () => useWork.getState().stop() }, [])
   return (
     <div className="stage c1-root">
       <div className="stage-top c1-work-top">
-        <Oltp />
+        <Oltp quiet={show.quiet} />
         <Pipe />
         <Warehouse />
       </div>

@@ -9,7 +9,7 @@ export const oltpOlap = {
   Stage: Ch1WorkloadStage,
   chapter: 1,
   num: '1.1',
-  title: 'Two kinds of work',
+  title: 'OLTP vs OLAP: two kinds of work',
   blurb: 'The app’s database and the analyst’s questions want opposite things. Watch one slow the other down, then split them apart.',
   minutes: 11,
   steps: [
@@ -18,13 +18,14 @@ export const oltpOlap = {
       eyebrow: 'Welcome',
       title: 'How this course works',
       body: `This course follows the book *Designing Data-Intensive Applications*. Instead of reading about databases, you'll **poke at small live ones** and watch what happens.\n\nThe **left side** is the system: panels you can watch. Underneath it, a **shell** shows the commands you've run, and **meters** show the numbers that matter.\n\nThis **card** guides you. Buttons that start with \`$\` run something. When a step has a goal, its checkbox ticks once you've done it, and that unlocks **Continue**.\n\nOne idea runs through this whole first chapter: **every choice in data systems is a trade-off**. You win something and you pay for it somewhere else.`,
+      stage: { quiet: true },
       enter: (db) => db.reset(),
     },
     {
       kind: 'info',
       eyebrow: 'Meet the shop',
       title: 'A database that never sleeps',
-      body: `This is the **orders database** of a small grocery chain with four stores: **N**orth, **S**outh, **E**ast and **W**est.\n\nThe dots at the top are customers using the app. Every moment one of them **looks up** an order (cyan flash) or **changes** one (amber flash).\n\nWatch the line under the table. It shows **latency**: how long each customer waits for an answer, in milliseconds. Right now it's low and calm.`,
+      body: `This is the **orders database** of a small grocery chain with four stores: **N**orth, **S**outh, **E**ast and **W**est.\n\nThe dots at the top are five shoppers using the app. When one sends a request, their dot lights up, and the order they touch flashes: cyan when they **look it up**, amber when they **change** it.\n\nWatch the line under the table. It shows **latency**: how long each customer waits for an answer, in milliseconds. Right now it's low and calm.`,
     },
     {
       kind: 'do',
@@ -129,7 +130,7 @@ export const oltpOlap = {
     },
     {
       kind: 'done',
-      title: 'Two kinds of work, two kinds of system.',
+      title: 'You split the workload.',
       body: `Almost every data architecture starts from this split. The rest of the course keeps coming back to it.`,
       recap: [
         'OLTP: many small point reads and writes by key, from customers',

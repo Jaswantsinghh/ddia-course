@@ -40,7 +40,7 @@ export default function Home({ onOpen }) {
   return (
     <div className="home">
       <nav className="hnav">
-        <div className="brand"><span className="brand-mark" /> internals</div>
+        <div className="brand"><span className="brand-mark" /> Internals</div>
         <div className="hnav-r mono">{done.length ? `${done.length}/${total} lessons complete` : `${total} lessons live`}</div>
       </nav>
 
@@ -55,6 +55,9 @@ export default function Home({ onOpen }) {
           <motion.div className="hero-cta" {...fade(0.45)}>
             <button className="btn btn-primary" onClick={() => onOpen(nextId)}>{done.length ? 'Continue' : 'Start'}: {next.title} →</button>
             <span className="hero-note mono">lesson {next.num} · ~{next.minutes} min · no setup</span>
+            {nextId !== 'simplest-db' && !done.includes('simplest-db') && (
+              <button className="hero-alt" onClick={() => onOpen('simplest-db')}>or jump straight to building a database (4.1) →</button>
+            )}
           </motion.div>
         </div>
         <motion.div className="hero-r" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.3, duration: 0.9 }}>

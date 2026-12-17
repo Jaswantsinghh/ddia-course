@@ -1,7 +1,7 @@
 /* Lesson 4.7 — vector indexes. Every class is prefixed vec-
-   Glow budget: one glowing element per frame (the term being looked up, the point being compared,
-   the HNSW hop ring, or the page the keyword search failed to find). Points are neutral: colour
-   only marks meaning (cyan read, mint correct, rose missed, violet in-memory index structures). */
+   Glow budget: SVG gets no glows at all; the only glow is the shared --glow-cyan on the term
+   being looked up (or the dashed rose outline on the page the keyword search failed to find). Points are neutral: colour
+   only marks meaning (cyan read, mint correct, rose missed); structure lines and centroids are neutral. */
 .vec-stage .meter-n { text-shadow: none !important; }
 .vec-top { flex: 1; min-height: 0; display: grid; gap: 16px; }
 .vec-space { grid-template-columns: minmax(0, 1fr) 220px; }
@@ -10,19 +10,19 @@
 /* ── keyword search ── */
 .vec-docs-body { display: flex; flex-direction: column; gap: 8px; padding: 14px; }
 .vec-doc {
-  position: relative; display: flex; align-items: baseline; gap: 10px; padding: 9px 12px; border-radius: 10px;
+  position: relative; display: flex; align-items: baseline; gap: 10px; padding: 9px 12px; border-radius: 6px;
   border: 1px solid var(--line-2); background: #0b1526; font-size: 14px; color: var(--text-2);
   transition: border-color .3s, background .3s, box-shadow .3s, opacity .3s;
 }
 .vec-doc-id { font-size: 11px; color: var(--text-3); }
 .vec-doc.is-touched { border-color: #5ee6ff44; }
 .vec-doc.is-hit { border-color: var(--mint); background: #6dffb30f; color: var(--text); }
-.vec-doc.is-wanted { border-color: var(--rose); border-style: dashed; box-shadow: 0 0 24px -8px #ff5d8f99; }
+.vec-doc.is-wanted { border-color: var(--rose); border-style: dashed; background: #ff5d8f0d; }
 .vec-doc-tag { margin-left: auto; font-size: 10.5px; color: var(--rose); white-space: nowrap; }
 .vec-w-hit { color: var(--cyan); font-weight: 600; }
 .vec-inv { position: relative; }
 .vec-inv-body { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; padding: 12px 14px; align-content: start; }
-.vec-post { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 7px; border: 1px solid transparent; transition: background .3s, border-color .3s, box-shadow .3s; }
+.vec-post { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 6px; border: 1px solid transparent; transition: background .3s, border-color .3s, box-shadow .3s; }
 .vec-post-t { font-size: 12px; color: var(--amber); min-width: 86px; }
 .vec-post-l { display: flex; gap: 4px; }
 .vec-post-l b { font-size: 10.5px; font-weight: 400; padding: 0 5px; border-radius: 4px; color: var(--text-2); background: #ffffff0a; border: 1px solid var(--line-2); }
@@ -33,7 +33,7 @@
 .vec-post.is-none .vec-post-l { font-size: 11px; color: var(--rose); }
 .vec-and {
   position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center;
-  padding: 10px 12px; border-radius: 10px; font-size: 12.5px; background: #03060bdd; border: 1px solid var(--line-2);
+  padding: 10px 12px; border-radius: var(--r); font-size: 12.5px; background: #03060bdd; border: 1px solid var(--line-2);
 }
 .vec-and em { font-style: normal; color: var(--cyan); font-size: 11px; }
 .vec-and.is-ok strong { color: var(--mint); }
@@ -51,7 +51,7 @@
 .vec-pt.is-off { opacity: .16; }
 .vec-pt.is-cand circle { stroke: var(--amber); stroke-width: .5; }
 .vec-pt.is-checked circle { opacity: .55; }
-.vec-pt.is-cur circle { r: 2.1; fill: #fff; filter: drop-shadow(0 0 2px var(--cyan)); }
+.vec-pt.is-cur circle { r: 2.1; fill: #fff; stroke: var(--cyan); stroke-width: .6; }
 .vec-pt.is-best { opacity: 1; }
 .vec-pt.is-best circle { r: 1.9; stroke: var(--mint); stroke-width: .55; fill: var(--mint); }
 .vec-pt.is-best text { fill: var(--mint); font-weight: 700; }
@@ -60,25 +60,26 @@
 .vec-pt.is-missed text { fill: var(--rose); }
 .vec-dline { stroke-width: .35; }
 .vec-dline.is-cur { stroke: var(--cyan); }
-.vec-dline.is-cent { stroke: var(--violet); stroke-dasharray: 1 .8; }
+.vec-dline.is-cent { stroke: var(--text-2); stroke-dasharray: 1 .8; }
 .vec-dline.is-best { stroke: var(--mint); opacity: .75; }
 .vec-dline.is-missed { stroke: var(--rose); stroke-dasharray: 1.2 .8; opacity: .85; }
 .vec-stripe { fill: #ffb54714; stroke: var(--amber); stroke-width: .3; stroke-dasharray: 1.5 1; }
 .vec-cell { fill: #ffffff05; stroke: #2a4a7a; stroke-width: .3; stroke-dasharray: 1 .8; transition: fill .35s, stroke .35s; }
-.vec-cell.is-cmp { fill: #a78bfa14; }
+.vec-cell.is-cmp { fill: #dfe8f70f; }
 .vec-cell.is-probe { fill: #5ee6ff17; stroke: var(--cyan); stroke-width: .45; stroke-dasharray: none; }
-.vec-cent rect { fill: var(--violet); stroke: #060a12; stroke-width: .3; }
+.vec-cent rect { fill: var(--text-2); stroke: #060a12; stroke-width: .3; }
 .vec-cent.is-probe rect { fill: var(--cyan); }
 .vec-edge { stroke-linecap: round; }
-.vec-edge-l2 { stroke: #a78bfa; stroke-width: .45; opacity: .8; }
-.vec-edge-l1 { stroke: #a78bfa; stroke-width: .3; opacity: .55; }
+.vec-edge-l2 { stroke: #9fb0cc; stroke-width: .45; opacity: .8; }
+.vec-edge-l1 { stroke: #9fb0cc; stroke-width: .3; opacity: .55; }
 .vec-edge-l0 { stroke: #5f7394; stroke-width: .22; opacity: .6; }
 .vec-trail { fill: none; stroke: var(--cyan); stroke-width: .55; stroke-dasharray: 1.4 .7; }
-.vec-hop { fill: #5ee6ff22; stroke: var(--cyan); stroke-width: .5; filter: drop-shadow(0 0 2px var(--cyan)); }
+.vec-hop { fill: #5ee6ff22; stroke: var(--cyan); stroke-width: .6; }
 .vec-q-ring { fill: none; stroke: var(--cyan); stroke-width: .5; animation: vec-pulse 1.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 .vec-q-dot { fill: #fff; }
 .vec-q-drop { fill: none; stroke: var(--cyan); stroke-width: .4; }
-.vec-q-t { font-family: var(--f-mono); font-size: 3px; font-weight: 700; fill: var(--cyan); text-anchor: middle; paint-order: stroke; stroke: #060a12; stroke-width: .9; }
+.vec-q-t { font-family: var(--f-mono); font-size: 3px; font-weight: 700; fill: var(--cyan); paint-order: stroke; stroke: #060a12; stroke-width: .9; }
+.vec-pt text { paint-order: stroke; stroke: #060a12; stroke-width: .7; }
 @keyframes vec-pulse { 0% { transform: scale(1); opacity: 1 } 100% { transform: scale(2.4); opacity: 0 } }
 
 /* ── side panel ── */
@@ -87,33 +88,22 @@
 .vec-empty { font-size: 11.5px; color: var(--text-3); line-height: 1.6; }
 .vec-method { font-size: 11px; color: var(--cyan); }
 .vec-res { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; counter-reset: vr; }
-.vec-res li { counter-increment: vr; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 1px solid #6dffb344; background: #6dffb30a; font-family: var(--f-mono); font-size: 13px; }
+.vec-res li { counter-increment: vr; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 6px; border: 1px solid #6dffb344; background: #6dffb30a; font-family: var(--f-mono); font-size: 13px; }
 .vec-res li::before { content: counter(vr); font-size: 10px; color: var(--text-3); }
 .vec-res li em { margin-left: auto; font-style: normal; font-size: 11px; color: var(--text-3); }
-.vec-missed { font-size: 11.5px; color: var(--rose); padding: 8px 10px; border-radius: 8px; border: 1px dashed #ff5d8f77; background: #ff5d8f0d; line-height: 1.5; }
+.vec-missed { font-size: 11.5px; color: var(--rose); padding: 8px 10px; border-radius: 6px; border: 1px dashed #ff5d8f77; background: #ff5d8f0d; line-height: 1.5; }
 .vec-missed span { color: var(--text-3); font-size: 10.5px; }
 .vec-ivfinfo { font-size: 11px; color: var(--text-2); line-height: 1.5; }
-.vec-diamond { color: var(--violet); }
+.vec-diamond { color: var(--text-2); }
 .vec-ladder { display: grid; gap: 4px; padding-bottom: 6px; border-bottom: 1px dashed var(--line-2); }
-.vec-rung { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line-2); transition: border-color .3s, background .3s, opacity .3s; }
-.vec-rung span { font-size: 11px; font-weight: 700; color: var(--violet); }
-.vec-rung i { height: 4px; border-radius: 2px; background: #a78bfa55; }
+.vec-rung { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line-2); transition: border-color .3s, background .3s, opacity .3s; }
+.vec-rung span { font-size: 11px; font-weight: 700; color: var(--text-2); }
+.vec-rung i { height: 4px; border-radius: 2px; background: #9fb0cc55; }
 .vec-rung em { font-style: normal; font-size: 10px; color: var(--text-3); }
 .vec-rung.is-on { border-color: var(--cyan); background: #12314a; }
 .vec-rung.is-on i { background: var(--cyan); }
 .vec-rung.is-past { opacity: .45; }
 .vec-ladder-n { font-size: 10px; color: var(--text-3); line-height: 1.5; }
-.vec-scale { margin-top: auto; display: grid; gap: 5px; padding-top: 10px; border-top: 1px dashed var(--line-2); }
-.vec-scale-h { font-size: 10.5px; color: var(--text-2); }
-.vec-scale-r { display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; opacity: .55; transition: opacity .3s; }
-.vec-scale-r span { font-size: 10.5px; font-weight: 700; color: var(--text-2); grid-row: 1 / 3; }
-.vec-scale-r i { height: 5px; border-radius: 3px; background: #ffffff0a; overflow: hidden; }
-.vec-scale-r b { display: block; height: 100%; background: var(--text-3); }
-.vec-scale-r em { font-style: normal; font-size: 10px; color: var(--text-3); }
-.vec-scale-r.is-on { opacity: 1; }
-.vec-scale-r.is-on span, .vec-scale-r.is-on em { color: var(--cyan); }
-.vec-scale-r.is-on b { background: var(--cyan); }
-.vec-scale-n { font-size: 9.5px; color: var(--text-3); line-height: 1.45; }
 
 @media (max-width: 900px) {
   .vec-space, .vec-text { grid-template-columns: 1fr; }
