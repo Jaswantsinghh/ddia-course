@@ -126,7 +126,7 @@ export const scaling = {
     {
       kind: 'done',
       title: 'Chapter 2, taken apart.',
-      body: `That's Chapter 2: describe the load and the performance precisely, expect faults, grow one order of magnitude at a time, and keep things simple enough to change. Chapter 3 is still being built, so next you'll jump to Chapter 4 and build a database from a single file.`,
+      body: `That's Chapter 2: describe the load and the performance precisely, expect faults, grow one order of magnitude at a time, and keep things simple enough to change. Next, Chapter 3: the shapes data can take (documents, tables, graphs, event logs and grids of numbers) and how to ask each one questions.`,
       recap: [
         'Scalability is a question about specific growth, not a label',
         'Scaling up is simple but costs more than linearly and hits a ceiling',

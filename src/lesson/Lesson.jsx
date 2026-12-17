@@ -2,6 +2,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { markComplete } from './progress'
+import { useHint } from './hint'
 import './Lesson.css'
 
 /* tiny rich-text: **bold**, *italic*, `code`, blank line = paragraph, newline = break */
@@ -52,6 +53,10 @@ export default function Lesson({ lesson, onExit, onNext, nextTitle }) {
   const [pick, setPick] = useState(null)    // choice: selected option
   const [verdict, setVerdict] = useState(null) // null | 'right' | 'wrong'
   const step = lesson.steps[idx]
+  useEffect(() => {
+    const label = step.kind === 'do' ? step.actions?.[0]?.label : null
+    useHint.setState({ cmd: label ? label.replace(/^\$\s*/, '') : null })
+  }, [step])
   const total = lesson.steps.length
 
   useEffect(() => {
@@ -83,8 +88,9 @@ export default function Lesson({ lesson, onExit, onNext, nextTitle }) {
 
   const runAction = (a, i) => {
     if (db.busy || (a.once && used[i])) return
-    a.run(useStore.getState())
-    if (a.once) setUsed((u) => ({ ...u, [i]: true }))
+    const result = a.run(useStore.getState())
+    // An action whose sim refused it (returns false) stays available, so a learner can't get stuck.
+    if (a.once && result !== false) setUsed((u) => ({ ...u, [i]: true }))
   }
 
   return (

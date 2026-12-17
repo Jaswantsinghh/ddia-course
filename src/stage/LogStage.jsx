@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useDB } from '../sim/logdb'
+import { useHint } from '../lesson/hint'
 import './Stage.css'
 
 const CARD_LIMIT = 36 // above this many records the tape switches to dense (canvas) mode
@@ -310,11 +311,12 @@ function Meters() {
 
 /* ───────────── terminal ───────────── */
 export function Terminal({ term }) {
+  const hint = useHint((s) => s.cmd)
   return (
     <div className="term">
       <div className="term-h"><i /><i /><i /><span>shell</span></div>
       <div className="term-b">
-        {term.length === 0 && <div className="term-dim"># your commands will appear here</div>}
+        {term.length === 0 && <div className="term-dim">{hint ? `# try: ${hint}` : '# nothing run yet'}</div>}
         <AnimatePresence initial={false}>
           {term.slice(-4).map((l) => (
             <motion.div key={l.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="term-l">

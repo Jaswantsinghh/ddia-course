@@ -10,12 +10,16 @@ import { homeTimelines } from './lessons/ch2Timelines'
 import { percentiles } from './lessons/ch2Percentiles'
 import { faultTolerance } from './lessons/ch2Faults'
 import { scaling } from './lessons/ch2Scaling'
+import { docVsRelational } from './lessons/ch3Docs'
+import { graphModels } from './lessons/ch3Graph'
+import { eventSourcing } from './lessons/ch3Events'
+import { declarative } from './lessons/ch3Query'
 import { bTree } from './lessons/bTree'
 import { storageRace } from './lessons/storageRace'
 import { columnStorage } from './lessons/columnStorage'
 import { vectorIndex } from './lessons/vectorIndex'
 
-const ALL = [oltpOlap, derivedData, cloudVsSelf, oneOrMany, homeTimelines, percentiles, faultTolerance, scaling, simplestDb, lsmTree, bloomFilter, bTree, storageRace, columnStorage, vectorIndex]
+const ALL = [oltpOlap, derivedData, cloudVsSelf, oneOrMany, homeTimelines, percentiles, faultTolerance, scaling, docVsRelational, graphModels, eventSourcing, declarative, simplestDb, lsmTree, bloomFilter, bTree, storageRace, columnStorage, vectorIndex]
 export const LESSONS = Object.fromEntries(ALL.map((l) => [l.id, l]))
 export const ORDER = ALL.map((l) => l.id)
 
@@ -41,7 +45,15 @@ export const ARCS = [
           { id: 'scaling', num: '2.4', title: 'Scalability: what happens when the load doubles?' },
         ],
       },
-      { n: 3, title: 'Data models & query languages', hook: 'Relational, document and graph models, plus how to ask them questions' },
+      {
+        n: 3, title: 'Data models & query languages', hook: 'Documents vs tables, graphs, event sourcing, declarative queries',
+        lessons: [
+          { id: 'doc-vs-relational', num: '3.1', title: 'Documents vs tables: one recipe site, two shapes' },
+          { id: 'graphs', num: '3.2', title: 'Graph models: follow the edges' },
+          { id: 'event-sourcing', num: '3.3', title: 'Event sourcing: store what happened, not what is' },
+          { id: 'declarative', num: '3.4', title: 'Declarative queries: say what, not how' },
+        ],
+      },
       {
         n: 4, title: 'Storage & retrieval', hook: 'Logs, LSM-trees, B-trees, column stores, vector indexes',
         lessons: [
