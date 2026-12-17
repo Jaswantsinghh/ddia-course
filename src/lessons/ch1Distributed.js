@@ -146,7 +146,7 @@ export const oneOrMany = {
     {
       kind: 'done',
       title: 'Chapter 1, taken apart.',
-      body: `That's Chapter 1: spread out when you must, stay simple when you can. Chapters 2 and 3 are still being built, so next you'll jump ahead to Chapter 4 and build a database out of a single file.`,
+      body: `That's Chapter 1: spread out when you must, stay simple when you can. Next, Chapter 2: how to say precisely what "fast", "reliable" and "scalable" mean.`,
       recap: [
         'Spread out for shorter waits, surviving crashes, growth, or the law',
         'One machine is simpler, often cheaper, and sometimes faster',

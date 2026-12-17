@@ -29,7 +29,7 @@ Stack: Vite, React, framer-motion, zustand. No 3D; everything is SVG, DOM and ca
 
 ## Contributing
 
-Chapters 2, 3 and 5 onward are open for contributors. Each lesson is a small
+Chapters 3 and 5 onward are open for contributors. Each lesson is a small
 simulator, a stage and a step script. See [CONTRIBUTING.md](CONTRIBUTING.md) for a
 walkthrough of your first lesson.
 

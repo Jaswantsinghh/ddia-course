@@ -170,7 +170,7 @@ export const vectorIndex = {
     {
       kind: 'done',
       title: 'Chapter 4, taken apart.',
-      body: `From an append-only log to semantic search: you've now seen how storage engines find data **by key, by range, by column and by meaning**.\n\nChapters 2, 3 and 5 onward are being built in the open. Star or watch the repo on GitHub to hear when the next one lands.`,
+      body: `From an append-only log to semantic search: you've now seen how storage engines find data **by key, by range, by column and by meaning**.\n\nChapters 3 and 5 onward are being built in the open. Star or watch the repo on GitHub to hear when the next one lands.`,
       recap: [
         'Inverted indexes map each word to the pages containing it',
         'Embeddings put similar meanings close together in space',

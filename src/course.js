@@ -6,12 +6,16 @@ import { oltpOlap } from './lessons/ch1OltpOlap'
 import { derivedData } from './lessons/ch1Derived'
 import { cloudVsSelf } from './lessons/ch1Cloud'
 import { oneOrMany } from './lessons/ch1Distributed'
+import { homeTimelines } from './lessons/ch2Timelines'
+import { percentiles } from './lessons/ch2Percentiles'
+import { faultTolerance } from './lessons/ch2Faults'
+import { scaling } from './lessons/ch2Scaling'
 import { bTree } from './lessons/bTree'
 import { storageRace } from './lessons/storageRace'
 import { columnStorage } from './lessons/columnStorage'
 import { vectorIndex } from './lessons/vectorIndex'
 
-const ALL = [oltpOlap, derivedData, cloudVsSelf, oneOrMany, simplestDb, lsmTree, bloomFilter, bTree, storageRace, columnStorage, vectorIndex]
+const ALL = [oltpOlap, derivedData, cloudVsSelf, oneOrMany, homeTimelines, percentiles, faultTolerance, scaling, simplestDb, lsmTree, bloomFilter, bTree, storageRace, columnStorage, vectorIndex]
 export const LESSONS = Object.fromEntries(ALL.map((l) => [l.id, l]))
 export const ORDER = ALL.map((l) => l.id)
 
@@ -28,7 +32,15 @@ export const ARCS = [
           { id: 'one-node-or-many', num: '1.4', title: 'Distributed systems: one machine or many?' },
         ],
       },
-      { n: 2, title: 'Nonfunctional requirements', hook: 'Latency percentiles, reliability, scalability, maintainability' },
+      {
+        n: 2, title: 'Nonfunctional requirements', hook: 'Fan-out, percentiles, faults vs failures, scaling up vs out',
+        lessons: [
+          { id: 'home-timelines', num: '2.1', title: 'Fan-out: pay when you post, or when you read?' },
+          { id: 'percentiles', num: '2.2', title: 'Percentiles: the slow requests are the ones that matter' },
+          { id: 'fault-tolerance', num: '2.3', title: 'Fault tolerance: break it on purpose' },
+          { id: 'scaling', num: '2.4', title: 'Scalability: what happens when the load doubles?' },
+        ],
+      },
       { n: 3, title: 'Data models & query languages', hook: 'Relational, document and graph models, plus how to ask them questions' },
       {
         n: 4, title: 'Storage & retrieval', hook: 'Logs, LSM-trees, B-trees, column stores, vector indexes',
