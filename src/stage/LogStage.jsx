@@ -310,16 +310,25 @@ function Meters() {
 }
 
 /* ───────────── terminal ───────────── */
+// Shared by every stage. Fixed height with internal scroll, so the stage never jumps as output
+// grows; long lines wrap; the newest line is always scrolled into view.
 export function Terminal({ term }) {
   const hint = useHint((s) => s.cmd)
+  const body = useRef(null)
+  const last = term[term.length - 1]?.id
+  useLayoutEffect(() => {
+    const el = body.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [last])
   return (
     <div className="term">
       <div className="term-h"><i /><i /><i /><span>shell</span></div>
-      <div className="term-b">
+      <div className="term-b" ref={body} role="log" aria-label="Shell output" tabIndex={0}>
         {term.length === 0 && <div className="term-dim">{hint ? `# try: ${hint}` : '# nothing run yet'}</div>}
         <AnimatePresence initial={false}>
-          {term.slice(-4).map((l) => (
-            <motion.div key={l.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="term-l">
+          {term.slice(-12).map((l) => (
+            <motion.div key={l.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+              onAnimationStart={() => { const el = body.current; if (el) el.scrollTop = el.scrollHeight }} className="term-l">
               <div><span className="term-p">$</span> {l.cmd}</div>
               <div className={`term-o term-${l.tone}`}>{l.out}</div>
             </motion.div>

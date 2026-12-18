@@ -7,7 +7,6 @@
   --cyan-read: #5ee6ff33;   /* block read but not a match */
   --amber-wash: #ffb54714;  /* faint write tint */
 }
-.c3-root .term-l > div:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .c3-dim { color: var(--text-3); }
 .c3-dim b { color: var(--text-2); font-weight: 500; }
 .c3-empty { margin: auto; max-width: 280px; text-align: center; font-size: 12.5px; line-height: 1.6; color: var(--text-2); }

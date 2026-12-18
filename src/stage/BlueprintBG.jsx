@@ -1,27 +1,23 @@
 // Full-screen blueprint: a fine grid, faint major lines, and tiny "packets"
 // that travel along grid lines leaving trails — the system is always alive.
+// The static layers are drawn once to an offscreen canvas and blitted. The packet loop only
+// runs on the home page with the tab visible and motion allowed; otherwise one still frame.
 import { useEffect, useRef } from 'react'
 
-export default function BlueprintBG() {
+export default function BlueprintBG({ paused = false }) {
   const ref = useRef(null)
+  const pausedRef = useRef(paused)
+  const api = useRef(null)
 
   useEffect(() => {
     const c = ref.current
     const ctx = c.getContext('2d')
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    let w, h, dpr, raf
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let dpr, raf = 0
     const G = 28
     let packets = []
+    const base = document.createElement('canvas')
 
-    const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2)
-      w = c.width = innerWidth * dpr
-      h = c.height = innerHeight * dpr
-      c.style.width = innerWidth + 'px'
-      c.style.height = innerHeight + 'px'
-      const count = Math.round((innerWidth * innerHeight) / 52000)
-      packets = Array.from({ length: count }, spawn)
-    }
     const spawn = () => {
       const horiz = Math.random() < 0.6
       const lane = Math.floor(Math.random() * ((horiz ? innerHeight : innerWidth) / G)) * G
@@ -34,39 +30,44 @@ export default function BlueprintBG() {
       }
     }
 
-    const draw = () => {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    // gradient, grids and registration crosses: drawn once per resize
+    const drawBase = () => {
       const W = innerWidth, H = innerHeight
-      // base
-      const g = ctx.createRadialGradient(W * 0.35, H * 0.3, 0, W * 0.5, H * 0.5, Math.max(W, H) * 0.85)
+      base.width = W * dpr; base.height = H * dpr
+      const b = base.getContext('2d')
+      b.setTransform(dpr, 0, 0, dpr, 0, 0)
+      const g = b.createRadialGradient(W * 0.35, H * 0.3, 0, W * 0.5, H * 0.5, Math.max(W, H) * 0.85)
       g.addColorStop(0, '#0b1526')
       g.addColorStop(0.55, '#070d18')
       g.addColorStop(1, '#03060b')
-      ctx.fillStyle = g
-      ctx.fillRect(0, 0, W, H)
-      // minor grid
-      ctx.lineWidth = 1
-      ctx.strokeStyle = 'rgba(40,74,122,0.13)'
-      ctx.beginPath()
-      for (let x = 0.5; x < W; x += G) { ctx.moveTo(x, 0); ctx.lineTo(x, H) }
-      for (let y = 0.5; y < H; y += G) { ctx.moveTo(0, y); ctx.lineTo(W, y) }
-      ctx.stroke()
-      // major grid
-      ctx.strokeStyle = 'rgba(52,96,160,0.16)'
-      ctx.beginPath()
-      for (let x = 0.5; x < W; x += G * 5) { ctx.moveTo(x, 0); ctx.lineTo(x, H) }
-      for (let y = 0.5; y < H; y += G * 5) { ctx.moveTo(0, y); ctx.lineTo(W, y) }
-      ctx.stroke()
-      // registration crosses at major intersections
-      ctx.strokeStyle = 'rgba(94,230,255,0.10)'
-      ctx.beginPath()
+      b.fillStyle = g
+      b.fillRect(0, 0, W, H)
+      b.lineWidth = 1
+      b.strokeStyle = 'rgba(40,74,122,0.13)'
+      b.beginPath()
+      for (let x = 0.5; x < W; x += G) { b.moveTo(x, 0); b.lineTo(x, H) }
+      for (let y = 0.5; y < H; y += G) { b.moveTo(0, y); b.lineTo(W, y) }
+      b.stroke()
+      b.strokeStyle = 'rgba(52,96,160,0.16)'
+      b.beginPath()
+      for (let x = 0.5; x < W; x += G * 5) { b.moveTo(x, 0); b.lineTo(x, H) }
+      for (let y = 0.5; y < H; y += G * 5) { b.moveTo(0, y); b.lineTo(W, y) }
+      b.stroke()
+      b.strokeStyle = 'rgba(94,230,255,0.10)'
+      b.beginPath()
       for (let x = G * 5; x < W; x += G * 10) for (let y = G * 5; y < H; y += G * 10) {
-        ctx.moveTo(x - 4, y + .5); ctx.lineTo(x + 5, y + .5); ctx.moveTo(x + .5, y - 4); ctx.lineTo(x + .5, y + 5)
+        b.moveTo(x - 4, y + .5); b.lineTo(x + 5, y + .5); b.moveTo(x + .5, y - 4); b.lineTo(x + .5, y + 5)
       }
-      ctx.stroke()
-      // packets
+      b.stroke()
+    }
+
+    const frame = (move) => {
+      const W = innerWidth, H = innerHeight
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.drawImage(base, 0, 0)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       for (const k of packets) {
-        if (!reduce) k.p += k.v
+        if (move) k.p += k.v
         const max = k.horiz ? W : H
         if (k.p < -k.len || k.p > max + k.len) Object.assign(k, spawn(), { p: k.v > 0 ? -k.len : max + k.len })
         const tail = k.p - Math.sign(k.v) * k.len
@@ -80,13 +81,44 @@ export default function BlueprintBG() {
         ctx.fillStyle = `rgba(${k.hue},0.9)`
         ctx.fillRect(x2 - 1, y2 - 1, 2, 2)
       }
-      raf = requestAnimationFrame(draw)
     }
+
+    const loop = () => { frame(true); raf = requestAnimationFrame(loop) }
+    const shouldRun = () => !pausedRef.current && !document.hidden && !motionQuery.matches
+    // Start or stop the packet loop to match the current conditions.
+    const sync = () => {
+      if (shouldRun()) { if (!raf) raf = requestAnimationFrame(loop) }
+      else if (raf) { cancelAnimationFrame(raf); raf = 0 }
+    }
+
+    const resize = () => {
+      dpr = Math.min(window.devicePixelRatio || 1, 2)
+      c.width = innerWidth * dpr
+      c.height = innerHeight * dpr
+      c.style.width = innerWidth + 'px'
+      c.style.height = innerHeight + 'px'
+      const count = Math.round((innerWidth * innerHeight) / 52000)
+      packets = Array.from({ length: count }, spawn)
+      drawBase()
+      frame(false)
+    }
+
     resize()
+    sync()
+    api.current = sync
     addEventListener('resize', resize)
-    raf = requestAnimationFrame(draw)
-    return () => { cancelAnimationFrame(raf); removeEventListener('resize', resize) }
+    document.addEventListener('visibilitychange', sync)
+    motionQuery.addEventListener('change', sync)
+    return () => {
+      cancelAnimationFrame(raf)
+      api.current = null
+      removeEventListener('resize', resize)
+      document.removeEventListener('visibilitychange', sync)
+      motionQuery.removeEventListener('change', sync)
+    }
   }, [])
+
+  useEffect(() => { pausedRef.current = paused; api.current?.() }, [paused])
 
   return <canvas ref={ref} aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 0 }} />
 }

@@ -60,6 +60,8 @@ const initial = () => ({
 export const useBloom = create((set, get) => ({
   ...initial(),
   reset: () => set(initial()),
+  // Called by the player on step change: drop the last action's highlight unless it is still animating.
+  settle: () => { if (!get().busy) set({ op: null }) },
   pushTerm: (cmd, out, tone = 'ok') =>
     set((s) => ({ term: [...s.term.slice(-5), { id: Math.random(), cmd, out, tone }] })),
   bump: (k, v = 1) => set((s) => ({ stats: { ...s.stats, [k]: s.stats[k] + v } })),

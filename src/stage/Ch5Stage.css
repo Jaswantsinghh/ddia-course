@@ -7,7 +7,6 @@
   --amber-wash: #ffb54714;
   --rose-wash: #ff5d8f12;
 }
-.c5-root .term-l > div:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .c5-dim { color: var(--text-3); }
 .c5-empty { margin: auto; max-width: 280px; padding: 12px; text-align: center; font-size: 12.5px; line-height: 1.6; color: var(--text-2); }
 .c5-empty code { display: block; margin-bottom: 6px; font-family: var(--f-mono); color: var(--text); }

@@ -55,6 +55,7 @@ export const bloomFilter = {
       kind: 'choice',
       eyebrow: 'Think',
       title: 'Why only “maybe”?',
+      keepStage: true, // the question is about apple's bits, still drawn from the last step
       body: `\`apple\` came back with all three bits set. Why can't the filter say a confident **yes**?`,
       stage: FILTER,
       options: [

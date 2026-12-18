@@ -2,7 +2,6 @@
    Colour is semantic only: cyan = reads, amber = writes/disk, violet = RAM, rose = cost/danger,
    mint = correct. Everything else is neutral. One glow per frame, on the active element. */
 .c2-root { --cell: #0f1d33; --amber-wash: #3a2a10; --rose-wash: #2a0a14; --rose-deep: #5a1830; }
-.c2-root .term-l > div:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .c2-dim { color: var(--text-3); }
 .c2-note { margin-left: auto; font-family: var(--f-mono); font-size: 11px; color: var(--text-3); white-space: nowrap; }
 .c2-note .is-bad { color: var(--rose); }

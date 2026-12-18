@@ -37,6 +37,8 @@ export const useLSM = create((set, get) => ({
   demo: DEMO,
 
   reset: () => set(initial()),
+  // Called by the player on step change: drop the last action's highlight unless it is still animating.
+  settle: () => { if (!get().busy) set({ op: null }) },
 
   pushTerm: (cmd, out, tone = 'ok') =>
     set((s) => ({ term: [...s.term.slice(-5), { id: Math.random(), cmd, out, tone }] })),

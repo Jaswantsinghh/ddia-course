@@ -13,7 +13,7 @@ export default function App() {
   const lesson = lessonId && LESSONS[lessonId]
   return (
     <>
-      <BlueprintBG />
+      <BlueprintBG paused={!!lesson} />
       <div className="app">
         {/* Enter-only fade: waiting for an exit animation could leave the screen blank
             when the page below is still animating (the home page's live log). */}

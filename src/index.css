@@ -9,10 +9,14 @@
   --line: #16264140;
   --line-2: #1d3358;
   --line-3: #2a4a7a;
+  --line-ui: #44679c;   /* boundaries of interactive controls: ≥3:1 on every panel fill (WCAG 1.4.11) */
 
   --text: #dfe8f7;
   --text-2: #9fb0cc;
-  --text-3: #5f7394;
+  --text-3: #7a8fb0;   /* small labels: ≥5.1:1 on --cell, ≥5.6:1 on panels (AA at 11px) */
+  --text-4: #5f7394;   /* decorative only (offsets, ghost rows): never for text a learner needs */
+  --focus: var(--cyan);         /* keyboard focus ring */
+  --focus-on-accent: var(--text); /* ring next to a cyan-filled control */
 
   --cyan: #5ee6ff;      /* data in motion, reads, the index */
   --cyan-dim: #2b8aa3;
@@ -50,6 +54,17 @@ body {
 button { font: inherit; color: inherit; }
 code, .mono { font-family: var(--f-mono); }
 ::selection { background: #5ee6ff44; }
+
+/* One designed focus ring for every interactive control. Keyboard only (:focus-visible). */
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.btn-primary:focus-visible { outline-color: var(--focus-on-accent); }
+/* Headings take focus on step change for screen readers; they are not controls. */
+.card-title:focus { outline: none; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
 
 /* grain overlay — sits above the background canvas, below the UI */
 .grain {

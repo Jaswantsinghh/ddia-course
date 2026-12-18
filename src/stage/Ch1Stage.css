@@ -1,7 +1,6 @@
 /* Chapter 1 stages. Every class is prefixed c1- to stay clear of other lessons.
    Colour is semantic only: cyan = reads, amber = writes/disk, violet = RAM, rose = cost/danger,
    mint = correct. Everything else is neutral. One glow per frame, on the active element. */
-.c1-root .term-l > div:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .c1-dim { color: var(--text-3); }
 
 /* ═════════════ 1.1 workloads ═════════════ */

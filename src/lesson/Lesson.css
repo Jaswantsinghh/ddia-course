@@ -10,11 +10,11 @@
 }
 .back {
   display: inline-flex; gap: 6px; align-items: center;
-  background: none; border: 1px solid var(--line-2); border-radius: 9px;
+  background: none; border: 1px solid var(--line-ui); border-radius: 9px;
   padding: 6px 11px; cursor: pointer; color: var(--text-2); font-size: 13px;
   transition: border-color .2s, color .2s;
 }
-.back:hover { color: var(--text); border-color: var(--line-3); }
+.back:hover { color: var(--text); border-color: var(--text-3); }
 .tb-title { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
 .tb-num { font-size: 12px; color: var(--cyan); }
 .tb-name { font-family: var(--f-display); font-size: 21px; letter-spacing: .005em; }
@@ -32,7 +32,7 @@
   border-left: 1px solid var(--line-2);
   background: linear-gradient(180deg, #08101dcc, #050911ee);
   backdrop-filter: blur(8px);
-  padding: 28px 28px 32px;
+  padding: 28px 28px 0;
 }
 
 /* ── card ── */
@@ -45,6 +45,10 @@
 .card-body p { margin: 0 0 13px; }
 .card-body strong, .feedback strong { color: var(--text); font-weight: 600; }
 .card-body em { color: var(--text); font-style: italic; }
+.card-body ul, .card-body ol, .fb-in ul, .fb-in ol { margin: 0 0 13px; padding-left: 1.2em; }
+.card-body li, .fb-in li { margin: 4px 0; padding-left: 2px; }
+.card-body li::marker, .fb-in li::marker { color: var(--text-3); }
+.card-body ol > li::marker { font-family: var(--f-mono); font-size: .85em; }
 .card-body code, .feedback code {
   font-size: .86em; padding: 2px 6px; border-radius: 6px;
   background: #5ee6ff12; border: 1px solid #5ee6ff2e; color: var(--cyan);
@@ -56,7 +60,7 @@
   display: flex; align-items: center; gap: 10px;
   font-family: var(--f-mono); font-size: 13.5px; text-align: left;
   padding: 11px 14px; border-radius: 10px; cursor: pointer;
-  background: #0a1628; border: 1px solid var(--line-3);
+  background: #0a1628; border: 1px solid var(--line-ui);
   transition: border-color .2s, background .2s, box-shadow .2s, opacity .2s;
 }
 .cmd:hover:not(:disabled) { border-color: var(--cyan); box-shadow: 0 0 0 3px #5ee6ff14, 0 0 22px #5ee6ff22; background: #0c1d33; }
@@ -64,6 +68,7 @@
 .cmd-p { color: var(--mint); }
 .cmd-t { flex: 1; color: var(--text); }
 .cmd-k { font-size: 11px; color: var(--text-3); }
+.cmd-k:empty { display: none; }
 .cmd-amber:hover:not(:disabled) { border-color: var(--amber); box-shadow: 0 0 0 3px #ffb54714, 0 0 22px #ffb54722; }
 .cmd-amber .cmd-t { color: var(--amber); }
 .cmd-violet:hover:not(:disabled) { border-color: var(--violet); box-shadow: 0 0 0 3px #a78bfa14, 0 0 22px #a78bfa22; }
@@ -75,7 +80,7 @@
 .goal { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--text-3); margin-bottom: 8px; transition: color .3s; }
 .goal-box {
   width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center;
-  border: 1px solid var(--line-3); font-size: 12px; transition: all .3s;
+  border: 1px solid var(--line-ui); font-size: 12px; transition: all .3s;
 }
 .goal.is-met { color: var(--mint); }
 .goal.is-met .goal-box { background: var(--mint); border-color: var(--mint); color: #04120b; box-shadow: 0 0 14px #6dffb388; }
@@ -85,14 +90,14 @@
 .opt {
   display: flex; gap: 12px; align-items: flex-start; text-align: left;
   padding: 13px 14px; border-radius: 11px; cursor: pointer;
-  background: #0a1424; border: 1px solid var(--line-2);
+  background: #0a1424; border: 1px solid var(--line-ui);
   font-size: 14.5px; line-height: 1.4; color: var(--text);
   transition: border-color .2s, background .2s, box-shadow .2s;
 }
-.opt:hover:not(:disabled) { border-color: var(--line-3); background: #0d1a2e; }
+.opt:hover:not(:disabled) { border-color: var(--text-3); background: #0d1a2e; }
 .opt-l {
   flex: none; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center;
-  font-size: 11px; color: var(--text-3); border: 1px solid var(--line-3);
+  font-size: 11px; color: var(--text-3); border: 1px solid var(--line-ui);
 }
 .opt.is-picked { border-color: var(--cyan); box-shadow: 0 0 0 3px #5ee6ff18; }
 .opt.is-picked .opt-l { color: var(--cyan); border-color: var(--cyan); }
@@ -102,7 +107,7 @@
 .opt.is-wrong .opt-l { background: var(--rose); color: #1a0510; border-color: var(--rose); }
 .opt:disabled { cursor: default; }
 
-.feedback { overflow: hidden; }
+.feedback { overflow: hidden; scroll-margin-bottom: 96px; }
 .fb-in { padding: 14px 16px; border-radius: 11px; font-size: 14.5px; color: var(--text-2); margin-bottom: 12px; }
 .fb-in p { margin: 0 0 8px; }
 .fb-in p:last-child { margin: 0; }
@@ -113,7 +118,14 @@
 .fb-wrong .fb-h { color: var(--rose); }
 
 /* ── buttons ── */
-.card-foot { margin-top: auto; padding-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+/* The primary action sits right after the content and pins to the bottom of the side panel
+   when the card is taller than the panel, so Continue / Check / Next is never off-screen. */
+.card-foot {
+  position: sticky; bottom: 0; z-index: 2;
+  margin: 24px -28px 0; padding: 20px 28px 28px;
+  display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end;
+  background: linear-gradient(180deg, transparent, var(--ink-1) 22px);
+}
 .btn {
   display: inline-flex; align-items: center; gap: 10px;
   padding: 12px 22px; border-radius: 11px; cursor: pointer;
@@ -123,12 +135,17 @@
 .btn:disabled { opacity: .3; cursor: not-allowed; }
 .btn-primary { background: var(--cyan); color: #031016; box-shadow: 0 0 0 1px var(--cyan); }
 .btn-primary:hover:not(:disabled) { transform: translateY(-1px); background: #8af0ff; }
-.btn-ghost { background: transparent; color: var(--text-2); border-color: var(--line-3); }
+.btn-ghost { background: transparent; color: var(--text-2); border-color: var(--line-ui); }
 .btn-ghost:hover { color: var(--text); border-color: var(--text-3); }
 .kbd { font-family: var(--f-mono); font-size: 11px; padding: 1px 6px; border-radius: 5px; background: #03101633; border: 1px solid #03101644; }
 
 /* ── done ── */
 .done { position: relative; display: flex; flex-direction: column; min-height: 100%; }
+.done-foot { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+.done-foot .btn-primary { justify-content: center; flex-direction: column; gap: 2px; text-align: center; }
+.done-next-t { font-weight: 400; font-size: 13px; opacity: .8; }
+.done-sec { display: flex; gap: 10px; }
+.done-sec .btn { flex: 1; justify-content: center; }
 .done-badge { font-size: 11px; letter-spacing: .2em; color: var(--mint); }
 .recap { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-direction: column; gap: 9px; }
 .recap li { display: flex; gap: 10px; font-size: 14.5px; color: var(--text); }
@@ -142,8 +159,11 @@
 @media (max-width: 900px) {
   .lesson { height: auto; min-height: 100dvh; }
   .lesson-main { grid-template-columns: 1fr; }
-  .lesson-stage { height: 62dvh; }
-  .lesson-side { border-left: 0; border-top: 1px solid var(--line-2); padding: 22px 18px calc(28px + env(safe-area-inset-bottom)); }
+  /* Stage grows to its content so stage, shell and meters stack without overlapping. */
+  .lesson-stage { height: auto; min-height: 56dvh; }
+  /* The page scrolls here, not the side panel, so the sticky footer pins to the viewport. */
+  .lesson-side { overflow: visible; overflow-x: clip; border-left: 0; border-top: 1px solid var(--line-2); padding: 22px 18px 0; }
+  .card-foot { margin: 20px -18px 0; padding: 16px 18px calc(16px + env(safe-area-inset-bottom)); }
   .topbar { gap: 10px; padding: 10px 12px; }
   .tb-title, .back-t { display: none; }
   .card-title { font-size: 31px; }
@@ -152,10 +172,10 @@
 /* ── help button + first-visit tour ── */
 .tb-help {
   width: 26px; height: 26px; flex: none; border-radius: 50%; cursor: pointer;
-  background: none; border: 1px solid var(--line-2); color: var(--text-3);
+  background: none; border: 1px solid var(--line-ui); color: var(--text-3);
   font: 600 12px var(--f-mono); transition: border-color .2s, color .2s;
 }
-.tb-help:hover { color: var(--text); border-color: var(--line-3); }
+.tb-help:hover { color: var(--text); border-color: var(--text-3); }
 .tour { position: fixed; inset: 0; z-index: 50; }
 .tour-catch { position: absolute; inset: 0; }
 .tour-spot {
