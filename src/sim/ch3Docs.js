@@ -25,6 +25,8 @@ const initial = () => ({
     cook: COOKS[r.cook], ing: r.ing.map((i) => i),
   }])),
   hl: {},          // 'tables:key' | 'docs:id' -> 'read' | 'write'
+  ord: {},         // 'tables:key' -> read order (1, 2, …) while a recipe page is assembled
+  index: null,     // { ing, recipes: [no], lit } shown while the ingredient search uses its index
   last: null,      // { what, tables: { n, kind, note }, docs: { n, kind, note } }
   result: null,    // { title, items: [string] }
   loaded: false, renamed: false, queried: false,
@@ -40,13 +42,20 @@ export const useDocs = create((set, get) => ({
   reset: () => { gen++; set(initial()) },
   pushTerm: (cmd, out, tone = 'ok') => set((s) => ({ term: [...s.term.slice(-5), { id: Math.random(), cmd, out, tone }] })),
   mark: (keys, kind) => set((s) => ({ hl: { ...s.hl, ...Object.fromEntries(keys.map((k) => [k, kind])) } })),
+  // number each table row in the order it is read, so the join order is visible
+  markOrdered: (keys) => set((s) => {
+    let n = Object.keys(s.ord).length
+    return { hl: { ...s.hl, ...Object.fromEntries(keys.map((k) => [k, 'read'])) }, ord: { ...s.ord, ...Object.fromEntries(keys.map((k) => [k, ++n])) } }
+  }),
+  // drop highlights when the step changes, so a new step starts from a quiet picture
+  settle: () => { if (!get().busy) set({ hl: {}, ord: {} }) },
 
   // Open one recipe page: everything needed to show it.
   load: async (id = 'r1') => {
     if (get().busy) return
     const my = ++gen
     const r = RECIPES.find((x) => x.id === id)
-    set({ busy: true, hl: {}, result: null })
+    set({ busy: true, hl: {}, ord: {}, result: null })
     get().pushTerm(`open recipe "${r.title}"`, 'tables: follow the ids · documents: read one document')
     // documents: one read, done
     get().mark([`docs:${id}`], 'read')
@@ -55,7 +64,7 @@ export const useDocs = create((set, get) => ({
     for (const keys of steps) {
       await wait(260)
       if (my !== gen) return
-      get().mark(keys.map((k) => `tables:${k}`), 'read')
+      get().markOrdered(keys.map((k) => `tables:${k}`))
     }
     const n = 2 + r.ing.length * 2
     set({
@@ -73,7 +82,7 @@ export const useDocs = create((set, get) => ({
     const s0 = get()
     if (s0.busy || s0.renamed) return
     const my = ++gen
-    set({ busy: true, hl: {}, result: null })
+    set({ busy: true, hl: {}, ord: {}, result: null })
     get().pushTerm(`rename "${from}" to "${to}"`, 'tables: one row · documents: every recipe that copied the name')
     get().mark([`tables:ing:${from}`], 'write')
     set((s) => ({ ingName: { ...s.ingName, [from]: to } }))
@@ -98,12 +107,14 @@ export const useDocs = create((set, get) => ({
   query: async (ing = 'tomato') => {
     if (get().busy) return
     const my = ++gen
-    set({ busy: true, hl: {}, result: null })
-    get().pushTerm(`find recipes that use ${ing}`, 'tables: look it up in the join table · documents: open each one')
     const hits = RECIPES.filter((r) => r.ing.includes(ing))
-    // tables: an index on the join table goes straight to the matching rows
-    get().mark([`tables:ing:${ing}`], 'read')
-    for (const r of hits) get().mark([`tables:ri:${r.id}:${ing}`, `tables:recipes:${r.id}`], 'read')
+    set({ busy: true, hl: {}, ord: {}, result: null, index: { ing, recipes: hits.map((r) => RECIPES.indexOf(r) + 1), lit: true } })
+    get().pushTerm(`find recipes that use ${ing}`, 'tables: look it up in the index · documents: open each one')
+    // tables: the index on ingredient goes straight to the matching link rows, then their recipes
+    setTimeout(() => {
+      if (my !== gen) return
+      for (const r of hits) get().mark([`tables:ri:${r.id}:${ing}`, `tables:recipes:${r.id}`], 'read')
+    }, 350)
     // documents: no way to know which documents mention it without opening them all
     for (const r of RECIPES) {
       await wait(200)
@@ -116,7 +127,7 @@ export const useDocs = create((set, get) => ({
       result: { title: `Recipes with ${name}`, items: hits.map((r) => r.title) },
       last: {
         what: `find ${ing}`,
-        tables: { n: 1 + hits.length * 2, kind: 'read', note: 'only the matches, at any size' },
+        tables: { n: 1 + hits.length * 2, kind: 'read', note: '1 index entry + the matching rows' },
         docs: { n: RECIPES.length, kind: 'read', note: `${RECIPES.length - hits.length} for nothing · ${SCALE.toLocaleString('en-US')} at full size` },
       },
     })

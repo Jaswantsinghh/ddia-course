@@ -12,20 +12,23 @@ const spring = { type: 'spring', stiffness: 300, damping: 30 }
 const yourShare = (p) => (p ? (p.run.reduce((a, b) => a + b, 0) + (p.built === 'you' ? 1 : 0)) / (LAYERS.length + 1) : 0)
 
 /* ───────────── spectrum ───────────── */
-function Spectrum() {
+function Spectrum({ pick }) {
   const pos = useCloud((s) => s.pos)
   const p = pos == null ? null : SPECTRUM[pos]
   const v = yourShare(p)
+  // On the step that asks you to explore, the five stops are real buttons; elsewhere they're labels.
+  const Stop = pick ? 'button' : 'div'
   return (
     <div className="panel c1-spec">
-      <div className="panel-h"><span className="panel-t">Who builds it, and who runs it?</span><span className="panel-sub">pick a point on the spectrum</span></div>
-      <div className="c1-spec-track">
+      <div className="panel-h"><span className="panel-t">Who builds it, and who runs it?</span>{pick && <span className="panel-sub">click a point on the spectrum</span>}</div>
+      <div className="c1-spec-track" role={pick ? 'radiogroup' : undefined} aria-label={pick ? 'Points on the spectrum' : undefined}>
         <div className="c1-spec-rail mono"><span>do it all yourself</span><span>pay someone else</span></div>
         {SPECTRUM.map((x, i) => (
-          <div key={x.key} className={`c1-spec-stop ${pos === i ? 'is-on' : ''}`}>
+          <Stop key={x.key} className={`c1-spec-stop ${pos === i ? 'is-on' : ''} ${pick ? 'is-pick' : ''}`}
+            {...(pick ? { type: 'button', role: 'radio', 'aria-checked': pos === i, onClick: () => useCloud.getState().pick(i) } : {})}>
             {pos === i && <motion.div layoutId="c1-knob" className="c1-spec-knob" transition={spring} />}
             <b className="mono">{i + 1}</b><span>{x.name}</span>
-          </div>
+          </Stop>
         ))}
       </div>
       <div className="c1-spec-main">
@@ -50,9 +53,9 @@ function Spectrum() {
               <div className="c1-spec-name">{p.name}</div>
               <div className="c1-spec-ex mono">for example: {p.ex}</div>
             </>
-          ) : <div className="c1-spec-ex mono">Choose a point using the buttons on the right.</div>}
+          ) : <div className="c1-spec-ex mono">{pick ? 'Click a point on the spectrum above.' : 'No point chosen yet.'}</div>}
           <div className="c1-gauge">
-            <div className="c1-gauge-l mono"><span>Your team's share</span><b>{Math.round(v * 100)}%</b></div>
+            <div className="c1-gauge-l mono"><span>Your team's share</span><b>{p ? `${Math.round(v * 100)}%` : '—'}</b></div>
             <div className="c1-gauge-t"><motion.i animate={{ width: `${v * 100}%` }} transition={spring} /></div>
             <div className="c1-gauge-s mono"><span>more control</span><span>but also more work</span></div>
           </div>
@@ -84,15 +87,14 @@ function CostChart() {
   const idle = ipts.length ? `${x(0)},${y(owned * 10)} ${x(upto + 1)},${y(owned * 10)} ${ipts.slice().reverse().join(' ')}` : ''
   const quiet = load.reduce((m, v, h) => (v < load[m] ? h : m), 0)
   const empty = !res
-  const ghost = SHAPES.steady.load.map((v, h) => `${x(h + 0.5)},${y(v)}`).join(' ')
   return (
     <div className="c1-chart">
+      <div className="c1-chart-y mono">servers busy</div>
       <div className="c1-chart-plot">
+        {[0, 5, 10].map((n) => <span key={n} className="c1-chart-tick mono" style={{ top: `${(1 - (n * 10) / MAX) * 100}%` }}>{n}</span>)}
         {empty && (
           <div className="c1-chart-empty">
-            <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none"><polyline points={ghost} className="c1-ghost-line" /></svg>
             <div className="c1-chart-empty-t">Run a day to see the bill</div>
-            <div className="c1-chart-empty-s mono">The dashed line is roughly what a steady day of traffic looks like.</div>
           </div>
         )}
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
@@ -178,19 +180,19 @@ function Disagg() {
       <div className={`panel c1-trad ${trad.up ? '' : 'is-down'}`}>
         <div className="panel-h"><span className="panel-t">Classic: one box</span><span className="panel-sub">compute and disk together</span></div>
         <div className="c1-box">
-          <div className="c1-box-cpu mono"><span className="chip chip-cyan">CPU</span><span className="chip chip-violet">RAM</span> does the work</div>
+          <div className="c1-box-cpu mono">CPU <span className="chip chip-violet">RAM</span> does the work</div>
           <div className="c1-box-disk">
             <span className="mono"><span className="chip chip-amber">DISK</span> local disk with the data</span>
             <div className="c1-files">{files.map((f) => <i key={f} />)}</div>
           </div>
-          {!trad.up && <div className="ram-wiped"><div className="static" /><div className="ram-wiped-t">DATA UNREACHABLE</div><div className="ram-wiped-s">the disk is inside the dead machine · restoring a backup</div></div>}
+          {!trad.up && <div className="ram-wiped"><div className="static" /><div className="ram-wiped-t">Data unreachable</div><div className="ram-wiped-s">the disk is inside the dead machine · restoring a backup</div></div>}
           {trad.up && trad.restored && <div className="c1-box-note mono">Restored from last night's backup. Today's writes are gone.</div>}
         </div>
       </div>
       <div className="panel c1-cn">
         <div className="panel-h"><span className="panel-t">Cloud native: storage and compute apart</span></div>
         <div className="c1-cn-body">
-          <div className="c1-cn-row-l mono"><span className="chip chip-cyan">CPU</span> Compute nodes (hold no data of their own)</div>
+          <div className="c1-cn-row-l mono">Compute nodes (hold no data of their own)</div>
           <div className="c1-cn-nodes">
             <AnimatePresence initial={false}>
               {nodes.map((n) => (
@@ -234,17 +236,17 @@ function Meters({ mode }) {
     return (
       <div className="meters">
         <div className="meter"><div className="meter-l">hour</div><div className="meter-n">{s.hour < 0 ? '—' : String(s.hour + 1).padStart(2, '0')}<small> / 24</small></div><div className="meter-s">{SHAPES[s.shape].name}</div></div>
-        <div className={`meter ${r?.idle ? 'is-warn' : ''}`}><div className="meter-l">idle server-hours</div><div className="meter-n">{r ? r.idle : '—'}</div><div className="meter-s">owned, paid for, unused</div></div>
-        <div className={`meter ${r?.done ? 'is-fast' : ''}`}><div className="meter-l">cheaper today</div><div className="meter-n" style={{ fontSize: 20 }}>{r?.done ? (r.own < r.cloud ? 'own servers' : 'cloud') : '—'}</div><div className="meter-s">{r?.done ? `by $${Math.abs(Math.round(r.own - r.cloud))}` : 'run a day'}</div></div>
+        <div className={`meter ${r?.idle ? 'is-cost' : ''}`}><div className="meter-l">idle server-hours</div><div className="meter-n">{r ? r.idle : '—'}</div><div className="meter-s">owned, paid for, unused</div></div>
+        <div className={`meter ${r?.done ? 'is-win' : ''}`}><div className="meter-l">cheaper today</div><div className="meter-n" style={{ fontSize: 20 }}>{r?.done ? (r.own < r.cloud ? 'own servers' : 'cloud') : '—'}</div><div className="meter-s">{r?.done ? `by $${Math.abs(Math.round(r.own - r.cloud))}` : 'run a day'}</div></div>
       </div>
     )
   }
   const up = s.nodes.filter((n) => n.up).length
   return (
     <div className="meters">
-      <div className={`meter ${s.trad.up ? (s.trad.restored ? 'is-warn' : '') : 'is-cost'}`}><div className="meter-l">classic box</div><div className="meter-n" style={{ fontSize: 20 }}>{s.trad.up ? (s.trad.restored ? 'restored' : 'online') : 'restoring'}</div><div className="meter-s">{s.trad.restored ? 'lost writes since the backup' : `crashes: ${s.trad.crashes}`}</div></div>
-      <div className="meter is-fast"><div className="meter-l">compute nodes</div><div className="meter-n">{up}</div><div className="meter-s">peak {s.scaledMax} · crashes survived {s.cnCrashes}</div></div>
-      <div className="meter is-fast"><div className="meter-l">files lost (cloud native)</div><div className="meter-n">0</div><div className="meter-s">object storage keeps them</div></div>
+      <div className={`meter ${s.trad.up && !s.trad.restored ? '' : 'is-cost'}`}><div className="meter-l">classic box</div><div className="meter-n" style={{ fontSize: 20 }}>{s.trad.up ? (s.trad.restored ? 'restored' : 'online') : 'restoring'}</div><div className="meter-s">{s.trad.restored ? 'lost writes since the backup' : `crashes: ${s.trad.crashes}`}</div></div>
+      <div className="meter"><div className="meter-l">compute nodes</div><div className="meter-n">{up}</div><div className="meter-s">peak {s.scaledMax} · crashes survived {s.cnCrashes}</div></div>
+      <div className={`meter ${s.cnCrashes ? 'is-win' : ''}`}><div className="meter-l">files lost (cloud native)</div><div className="meter-n">{s.cnCrashes ? 0 : '—'}</div><div className="meter-s">{s.cnCrashes ? 'object storage kept them' : 'crash a node to find out'}</div></div>
     </div>
   )
 }
@@ -255,7 +257,7 @@ export default function Ch1CloudStage({ show = {} }) {
   return (
     <div className="stage c1-root">
       <div className="stage-top">
-        {mode === 'spectrum' && <Spectrum />}
+        {mode === 'spectrum' && <Spectrum pick={show.pick} />}
         {mode === 'cost' && <Cost />}
         {mode === 'disagg' && <Disagg />}
       </div>

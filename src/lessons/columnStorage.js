@@ -1,4 +1,4 @@
-// Lesson 4.6 — Column storage for analytics.
+// Lesson 4.7 — Column storage for analytics.
 // Original explanations; concepts follow DDIA (2nd ed.) Chapter 4, "Data Storage for Analytics"
 // through "Materialized Views and Data Cubes".
 import { useCols } from '../sim/columns'
@@ -11,7 +11,7 @@ export const columnStorage = {
   store: useCols,
   Stage: ColumnStage,
   chapter: 4,
-  num: '4.6',
+  num: '4.7',
   title: 'Column stores: read only what you need',
   blurb: 'Analysts read a few columns of a billion rows. Store each column on its own, compress it, and the query reads a sliver of the data.',
   minutes: 14,
@@ -122,8 +122,8 @@ export const columnStorage = {
       stage: { mode: 'write' },
       enter: (db) => db.ensureSorted(),
       options: [
+        { t: 'Rewriting every column from that point on', ok: true },
         { t: 'Almost nothing: append it to the end of each column', why: 'Then the columns aren\'t sorted any more, and the runs (and their compression) break.' },
-        { t: 'Rewriting every compressed column from that point on', ok: true },
         { t: 'One small write per column, in place', why: 'Compressed runs can\'t grow in place. Change one value and everything after it shifts.' },
       ],
       explain: `Ouch, and for one row. But notice: rewriting the columns costs about the **same whether you add 1 row or 10,000**. So warehouses collect new rows first and pay that cost **once per batch**: 10,000 rows sharing one rewrite is 10,000× cheaper per row.\n\nThe trick comes from the **LSM-tree** (lesson 4.2): new rows go into a sorted **in-memory buffer**, and every so often the buffer is merged with the columns and written out as **new files** in one bulk write.`,
@@ -178,8 +178,8 @@ export const columnStorage = {
       stage: { mode: 'cube' },
       options: [
         { t: 'Yes: the kiwi column of the cube already holds every kiwi sale, so read it off', why: 'It holds kiwi totals per date, with every store added together. The cube never split the numbers by store.' },
-        { t: 'No: store isn\'t a dimension of the cube', ok: true },
         { t: 'Yes: divide the kiwi total by the number of stores', why: 'That\'s an average that assumes every store sold the same. The real split is exactly what the cube threw away.' },
+        { t: 'No: store isn\'t a dimension of the cube', ok: true },
       ],
       explain: `A cube is fast but rigid: it only answers questions shaped like its dimensions (here, date and product). For anything else you go back to the **raw rows**. That's why warehouses keep the raw rows (in columns) as the source of truth, and use cubes and other **materialized views** only to speed up common questions.`,
     },

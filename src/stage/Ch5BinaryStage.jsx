@@ -11,11 +11,15 @@ import './Ch5Stage.css'
 const hex = (b) => b.toString(16).padStart(2, '0')
 const bits = (b) => b.toString(2).padStart(8, '0')
 
+const fmt = (v) => (Array.isArray(v) ? v.join(', ') : typeof v === 'number' ? v.toLocaleString('en-US') : String(v))
+
 function Schema({ focus }) {
   const schema = useBinary((s) => s.schema)
   const record = useBinary((s) => s.record)
   const decodedOld = useBinary((s) => s.decodedOld)
   const reused = useBinary((s) => s.reused)
+  const resolved = useBinary((s) => s.resolved)
+  const [first, ...rest] = decodedOld || []
   return (
     <div className={`panel c5-schema ${focus === 'schema' ? 'is-focus' : ''}`}>
       <div className="panel-h">
@@ -25,44 +29,77 @@ function Schema({ focus }) {
       <div className="c5-schema-b mono">
         <div className="c5-sf is-h"><span>tag</span><span>field</span><span>{reused ? 'type' : 'value'}</span></div>
         {schema.map((f) => (
-          <div key={f.tag} className={`c5-sf ${f.name === 'insuredPence' ? 'is-reused' : ''}`}>
+          <div key={f.tag} className={`c5-sf ${f.name === 'insuredPence' && !resolved ? 'is-reused' : ''} ${f.reserved ? 'is-reserved' : ''}`}>
             <span className="c5-tag">{f.tag}</span>
-            <span>{f.name}{f.repeated ? '[]' : ''}</span>
-            <span>{reused ? (f.repeated ? 'list of text' : f.type === 'int' ? 'number' : 'text') : f.repeated ? record[f.name].join(', ') : String(record[f.name])}</span>
+            <span>{f.reserved ? <s>{f.name}</s> : f.name}{f.repeated ? '[]' : ''}</span>
+            <span>{f.reserved ? 'reserved' : reused ? (f.repeated ? 'list of text' : f.type === 'int' ? 'number' : 'text') : f.repeated ? record[f.name].join(', ') : String(record[f.name])}</span>
           </div>
         ))}
-        {decodedOld && (
+        {first && (
           <div className="c5-decoded">
-            <div className="c5-decoded-h">an old record, decoded with this schema</div>
-            {Object.entries(decodedOld).map(([k, v]) => (
-              <div key={k} className={`c5-sf ${k === 'insuredPence' ? 'is-wrong' : ''}`}>
+            <div className="c5-decoded-h">{resolved ? 'last year\'s records, decoded with the fixed schema' : 'last year\'s records, decoded with this schema'}</div>
+            {Object.entries(first).map(([k, v]) => (
+              <div key={k} className={`c5-sf c5-sf-dec ${k === 'insuredPence' ? 'is-wrong' : ''}`}>
                 <span />
                 <span>{k}</span>
-                <span>{Array.isArray(v) ? v.join(', ') : String(v)}{k === 'insuredPence' ? ' ← the old weight' : ''}</span>
+                <span>{fmt(v)}{k === 'insuredPence' && <small>← the old weight, in grams</small>}</span>
               </div>
             ))}
+            {resolved && <div className="c5-sf c5-sf-dec is-fine"><span /><span>insuredPence</span><span>not set<small>old records never had it</small></span></div>}
+            {rest.length > 0 && (
+              <p className="c5-note">{resolved
+                ? <>The other {rest.length} old records decode the same way: tag 2 is skipped, nothing is misread.</>
+                : <>{rest.length} more old records: insuredPence = {rest.map((d, i) => <b key={i}>{i ? ', ' : ''}{fmt(d.insuredPence)}</b>)}, each really a weight in grams.</>}</p>
+            )}
           </div>
         )}
-        {!decodedOld && <p className="c5-note">The schema lives in the code on both sides. Only the tag numbers travel in the bytes, so both sides must agree on what each tag means.</p>}
+        {!first && <p className="c5-note">The schema lives in the code on both sides. Only the tag numbers travel in the bytes, so both sides must agree on what each tag means.</p>}
       </div>
     </div>
   )
 }
 
-function JsonRow() {
+// consecutive bytes of one field name or value form a token that never breaks across lines
+function tokens(cells) {
+  const out = []
+  cells.forEach((c, i) => {
+    const last = out[out.length - 1]
+    if (last && c.part !== 'punct' && last.part === c.part && last.field === c.field) last.cells.push([c, i])
+    else out.push({ part: c.part, field: c.field, cells: [[c, i]] })
+  })
+  return out
+}
+
+function JsonCells({ cells, upto, cursorOn, missing }) {
+  return (
+    <div className="c5-cells mono">
+      {tokens(cells.slice(0, upto)).map((t, ti) => (
+        <span key={ti} className={`c5-tok ${missing && t.part === 'name' && t.field === missing ? 'is-missing' : ''}`}>
+          {t.cells.map(([c, i]) => <i key={i} className={`c5-cell is-${c.part} ${cursorOn && i === upto - 1 ? 'is-now' : ''}`}>{c.ch}</i>)}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+function JsonRow({ compact }) {
   const json = useBinary((s) => s.json)
+  const oldJson = useBinary((s) => s.oldJson)
   const cursor = useBinary((s) => s.cursor)
   if (!json) return null
   const upto = cursor?.which === 'json' ? cursor.at : json.length
   const names = json.filter((c) => c.part === 'name').length
   return (
-    <div className="c5-enc">
+    <div className={`c5-enc ${oldJson || compact ? 'is-compact' : ''}`}>
       <div className="c5-enc-h"><b>JSON</b><span className="mono">text · {upto} bytes{upto === json.length ? ` · ${names} spent on field names` : ''}</span></div>
-      <div className="c5-cells mono">
-        {json.slice(0, upto).map((c, i) => (
-          <i key={i} className={`c5-cell is-${c.part} ${cursor?.which === 'json' && i === upto - 1 ? 'is-now' : ''}`}>{c.ch}</i>
-        ))}
-      </div>
+      <JsonCells cells={json} upto={upto} cursorOn={cursor?.which === 'json'} />
+      {oldJson && (
+        <div className="c5-oldrow">
+          <div className="c5-enc-h"><span className="mono">a record written last year, still on disk</span></div>
+          <JsonCells cells={oldJson} upto={oldJson.length} missing="weightGrams" />
+          <div className="c5-miss mono">new code looks for <b>"massGrams"</b>: not found in this record</div>
+        </div>
+      )}
     </div>
   )
 }
@@ -77,11 +114,15 @@ function varintSum(bytes) {
   return `${each} → ${sum} = ${total.toLocaleString('en-US')}`
 }
 
-function BinRow({ showBits }) {
+function BinRow({ showBits, showHex }) {
   const bin = useBinary((s) => s.bin)
   const cursor = useBinary((s) => s.cursor)
   const renamed = useBinary((s) => s.renamed)
+  const changed = useBinary((s) => s.renameBytesChanged)
+  const flash = useBinary((s) => s.renameFlash)
   const reused = useBinary((s) => s.reused)
+  const resolved = useBinary((s) => s.resolved)
+  const weight = useBinary((s) => s.record.weightGrams)
   if (!bin) return null
   const total = binLen(bin)
   const upto = cursor?.which === 'bin' ? cursor.at : total
@@ -91,13 +132,13 @@ function BinRow({ showBits }) {
   bin.forEach((g, gi) => { if (g.kind === 'key') items.push([]); items[items.length - 1].push(gi) })
   return (
     <div className="c5-enc">
-      <div className="c5-enc-h"><b>Field tags</b><span className="mono">binary · {upto} bytes{renamed ? ' · identical after the rename' : ''}</span></div>
+      <div className="c5-enc-h"><b>Field tags</b><span className="mono">binary · {upto} bytes</span>{renamed && !reused && <span className={`mono c5-same ${flash ? 'is-flash' : ''}`}>{changed === 0 ? '0 bytes changed by the rename' : 'changed by the rename'}</span>}</div>
       <div className="c5-groups mono">
         {items.map((idx) => {
           if (starts[idx[0]] >= upto) return null
           const tag = bin[idx[0]].bytes[0] >> 3
           return (
-            <div key={idx[0]} className={`c5-item ${reused && tag === 2 ? 'is-reused' : ''}`}>
+            <div key={idx[0]} className={`c5-item ${reused && !resolved && tag === 2 ? 'is-reused' : ''} ${flash && tag === 2 ? 'is-flash' : ''}`}>
               {idx.map((gi) => {
                 const g = bin[gi]
                 const start = starts[gi]
@@ -111,7 +152,7 @@ function BinRow({ showBits }) {
                         <i key={i} className={`c5-cell ${cursor?.which === 'bin' && start + i === upto - 1 ? 'is-now' : ''}`}>{g.text ? String.fromCharCode(b) : hex(b)}</i>
                       ))}
                     </div>
-                    <small>{g.label}</small>
+                    <small>{g.text ? g.label : <>{g.label}{g.sub && <><br />{g.sub}</>}</>}</small>
                   </div>
                 )
               })}
@@ -119,11 +160,16 @@ function BinRow({ showBits }) {
           )
         })}
       </div>
+      {showHex && upto === total && (
+        <div className="c5-callout mono"><b>0a</b> is shown in hex (base 16, 00 to ff). It packs tag 1 and the kind "text" into one byte: it isn't tag 10.</div>
+      )}
       {showBits && (() => {
         const w = bin.find((g) => g.kind === 'value' && !g.text)
         return (
           <div className="c5-varint mono">
-            <div className="c5-bits">{w.bytes.map((b, i) => <span key={i}><b>{bits(b)[0]}</b>{bits(b).slice(1)}</span>)}<em>the weight's bytes, in bits · bold = "another byte follows"</em></div>
+            <div className="c5-vh">weightGrams is now <b>{weight?.toLocaleString('en-US')}</b> · {w.bytes.length} byte{w.bytes.length > 1 ? 's' : ''}</div>
+            <div className="c5-bits">{w.bytes.map((b, i) => <span key={i}><i>byte {i + 1}</i><b>{bits(b)[0]}</b>{bits(b).slice(1)}</span>)}</div>
+            <div className="c5-legend">first bit: 1 = another byte follows · 0 = last byte</div>
             <div className="c5-sum">{varintSum(w.bytes)}</div>
           </div>
         )
@@ -132,7 +178,7 @@ function BinRow({ showBits }) {
   )
 }
 
-function Bytes({ showBits, focus }) {
+function Bytes({ showBits, showHex, focus }) {
   const json = useBinary((s) => s.json)
   const bin = useBinary((s) => s.bin)
   return (
@@ -149,8 +195,8 @@ function Bytes({ showBits, focus }) {
             A disk or a network only carries bytes. Encode the record to see how many it takes.
           </div>
         )}
-        <JsonRow />
-        <BinRow showBits={showBits} />
+        <JsonRow compact={showBits} />
+        <BinRow showBits={showBits} showHex={showHex} />
       </div>
     </div>
   )
@@ -161,6 +207,7 @@ function Meters({ view }) {
   const bin = useBinary((s) => s.bin)
   const cursor = useBinary((s) => s.cursor)
   const decodedOld = useBinary((s) => s.decodedOld)
+  const resolved = useBinary((s) => s.resolved)
   const jsonDone = json && cursor?.which !== 'json'
   const binDone = bin && cursor?.which !== 'bin'
   const jl = json?.length, bl = bin && binLen(bin)
@@ -177,10 +224,10 @@ function Meters({ view }) {
         <div className="meter-s">{binDone ? 'tags + values' : 'not encoded yet'}</div>
       </div>
       {view === 'reuse' ? (
-        <div className={`meter ${decodedOld ? 'is-cost' : ''}`}>
+        <div className={`meter ${resolved ? 'is-ok' : decodedOld ? 'is-cost' : ''}`}>
           <div className="meter-l">Old records misread</div>
-          <div className="meter-n">{decodedOld ? 'all' : '—'}</div>
-          <div className="meter-s">{decodedOld ? 'every record written before the change · no error' : 'decode an old record to see'}</div>
+          <div className="meter-n">{decodedOld ? (resolved ? 0 : decodedOld.length) : '—'}{decodedOld && <small> / {decodedOld.length}</small>}</div>
+          <div className="meter-s">{resolved ? 'tag 2 reserved · nothing misread' : decodedOld ? 'decoded with no error · all wrong' : 'decode old records to see'}</div>
         </div>
       ) : (
         <div className="meter">
@@ -200,7 +247,7 @@ export default function Ch5BinaryStage({ show = {} }) {
     <div className={`stage c5-root ${show.focus ? 'has-focus' : ''}`}>
       <div className="stage-top c5-bin-top">
         <Schema focus={show.focus} />
-        <Bytes showBits={!!show.bits} focus={show.focus} />
+        <Bytes showBits={!!show.bits} showHex={!!show.hex} focus={show.focus} />
       </div>
       <div className="stage-bottom">
         <Terminal term={term} />

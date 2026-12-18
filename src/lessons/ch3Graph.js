@@ -18,14 +18,14 @@ export const graphModels = {
       kind: 'info',
       eyebrow: 'A different shape',
       title: 'When everything links to everything',
-      body: `Some data is mostly **connections**: who knows whom, which road joins which town, which page links to which.\n\nA **graph** stores that directly. Things are **vertices** (the boxes) and connections are **edges** (the lines). Here each vertex has a label (city, country, person…) and each edge has a type: **within** (a place sits inside a bigger place) or **lives in**. A graph whose vertices and edges carry labels and details like this is called a **property graph**.\n\nNotice the places aren't all the same depth: Porto sits straight inside Portugal, but Faro is inside the Algarve region, which is inside Portugal.`,
+      body: `Some data is mostly **connections**: who knows whom, which road joins which town, which page links to which.\n\nA **graph** stores that directly. Things are **vertices** (the boxes) and connections are **edges** (the lines). Here each vertex has a label (city, country, person…) and each edge has a type: **within** (a place sits inside a bigger place), **lives in** or **born in**. A graph whose vertices and edges carry labels and details like this is called a **property graph**.\n\nThis isn't a tree: teo lives in Faro but was born in Osaka, so one vertex points at two places. And the places aren't all the same depth: Porto sits straight inside Portugal, but Faro is inside the Algarve region, which is inside Portugal.`,
       enter: (db) => db.reset(),
     },
     {
       kind: 'do',
       eyebrow: 'Compare',
       title: 'Who lives in Portugal?',
-      body: `A **hop** is following one edge. Ask the question two ways.\n\nFirst with a fixed pattern of exactly two hops: a person who lives in a city that is *directly* within Portugal. After it runs, look for the dashed rose ring on **teo**.\n\nThen allow **any number** of "within" hops. In the pattern on the right, the \`*\` after "within" means "as many times as needed".`,
+      body: `A **hop** is following one edge. Ask the question two ways.\n\nFirst with a fixed pattern of exactly two hops: a person who lives in a city that is within Portugal. After it runs, look for anyone ringed in dashed rose.\n\nThen allow **any number** of "within" hops. In the pattern on the right, the \`*\` after "within" means "as many times as needed".`,
       actions: [
         { label: 'who lives in Portugal? (exactly two hops)', run: (db) => db.walk('Portugal', 1) },
         { label: 'who lives in Portugal? (any number of hops)', run: (db) => db.walk('Portugal') },
@@ -62,13 +62,17 @@ export const graphModels = {
       kind: 'do',
       eyebrow: 'Rules, not walks',
       title: 'Derive new facts',
-      enter: (db) => db.reset(),
+      enter: (db) => db.showRules(),
       body: `A third style (example: Datalog) doesn't walk at all. You write two **rules**, shown on the right. Read \`:-\` aloud as "is true if":\n\n1. a is **inside** b if a is within b.\n2. a is inside c if a is within b, and b is inside c.\n\nApply them over and over. Each round derives new **inside** facts from the ones before. When a round adds nothing, you've reached the **fixpoint**: everything that can be derived has been.`,
       actions: [
         { label: 'apply the rules once', run: (db) => db.applyRules() },
       ],
       goal: (s) => s.fixpoint,
-      goalText: 'Keep applying until nothing new appears',
+      get goalText() {
+        const s = useGraph.getState()
+        const n = s.mode === 'rules' ? s.rounds.length : 0
+        return s.fixpoint ? `Done: fixpoint after ${n} rounds` : `Keep applying until nothing new appears${n ? ` (round ${n} done)` : ''}`
+      },
     },
     {
       kind: 'do',

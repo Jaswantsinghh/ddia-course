@@ -1,4 +1,4 @@
-// Bloom filter simulator for lesson 4.3.
+// Bloom filter simulator for lesson 4.3. (Compaction strategies moved to their own lesson: sim/compaction.js.)
 //  mode 'filter': one 16-bit filter, 3 hash functions, a tiny SSTable behind it.
 //  mode 'lsm':    five segments, each with its own filter in RAM; reads skip segments.
 //  mode 'tune':   bits-per-key vs false-positive rate, measured on real filters.
@@ -27,7 +27,9 @@ export const theoryFP = (bpk, k) => Math.pow(1 - Math.exp(-k / bpk), k)
 export const bestK = (bpk) => Math.max(1, Math.round(bpk * Math.LN2))
 
 export const M = 16, K = 3
-export const KEY_COLORS = { apple: '#ffb547', kiwi: '#6dffb3', plum: '#a78bfa', lemon: '#ff9f6e', fig: '#5ee6ff' }
+// Keys are told apart by shape, not hue: semantic colours (amber, mint, violet…) mean something else.
+export const KEY_GLYPHS = { apple: 'circle', kiwi: 'triangle', plum: 'square', lemon: 'diamond', fig: 'ring' }
+export const GLYPH_CHAR = { circle: '●', triangle: '▲', square: '■', diamond: '◆', ring: '○' }
 
 /* five segments for the LSM view, newest first */
 export const SEG_M = 24
@@ -62,6 +64,8 @@ export const useBloom = create((set, get) => ({
   reset: () => set(initial()),
   // Called by the player on step change: drop the last action's highlight unless it is still animating.
   settle: () => { if (!get().busy) set({ op: null }) },
+  // Draw one key's bits with no action running (used to ask a question about them).
+  focusKey: (key) => { if (!get().busy) set({ op: { type: 'focus', key, pos: positions(key, M, K) } }) },
   pushTerm: (cmd, out, tone = 'ok') =>
     set((s) => ({ term: [...s.term.slice(-5), { id: Math.random(), cmd, out, tone }] })),
   bump: (k, v = 1) => set((s) => ({ stats: { ...s.stats, [k]: s.stats[k] + v } })),
@@ -91,9 +95,10 @@ export const useBloom = create((set, get) => ({
       if (get().bits[pos[i]].length === 0) { zeroAt = pos[i]; break }
     }
     if (zeroAt != null) {
-      set({ busy: false, op: { type: 'no', key, pos, zeroAt } })
+      const zeros = pos.filter((p) => get().bits[p].length === 0)
+      set({ busy: false, op: { type: 'no', key, pos, zeroAt, zeros } })
       get().bump('nos')
-      get().pushTerm(`check ${key}`, `bit ${zeroAt} is 0 → definitely not here. File never opened.`, 'ok')
+      get().pushTerm(`check ${key}`, `bit ${zeroAt} is 0 → definitely not here. File never opened.${zeros.length > 1 ? ` (bits ${zeros.join(', ')} are all 0)` : ''}`, 'ok')
       return
     }
     // all ones: must open the file to find out
@@ -105,7 +110,7 @@ export const useBloom = create((set, get) => ({
     const there = get().keys.includes(key)
     set({ busy: false, op: { type: there ? 'present' : 'fp', key, pos } })
     if (!there) get().bump('fps')
-    get().pushTerm(`check ${key}`, there ? `all 3 bits are 1 → maybe → opened the file: found` : `all 3 bits are 1 → maybe → opened the file: NOT there (false positive)`, there ? 'ok' : 'warn')
+    get().pushTerm(`check ${key}`, there ? `all 3 bits are 1 → maybe → opened the file: found` : `all 3 bits are 1 → maybe → opened the file: not there (false positive)`, there ? 'ok' : 'warn')
   },
 
   /* ── LSM read with per-segment filters ── */

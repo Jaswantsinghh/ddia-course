@@ -1,4 +1,4 @@
-// Lesson 4.5 — The race: LSM-tree vs B-tree.
+// Lesson 4.6 — The race: LSM-tree vs B-tree.
 // Original explanations; concepts follow DDIA (2nd ed.) Chapter 4, "Comparing B-Trees and LSM-Trees".
 import { useRace } from '../sim/race'
 import RaceStage from '../stage/RaceStage'
@@ -11,7 +11,7 @@ export const storageRace = {
   store: useRace,
   Stage: RaceStage,
   chapter: 4,
-  num: '4.5',
+  num: '4.6',
   title: 'LSM vs B-tree: the race',
   blurb: 'Same workload, two engines, side by side. Writes, reads, ranges and deletes, and why "it depends" is the honest answer.',
   minutes: 13,
@@ -30,8 +30,8 @@ export const storageRace = {
       body: `A thousand new keys arrive in random order. Which engine do you think finishes first?`,
       options: [
         { t: 'The B-tree, since each insert touches just one leaf', why: 'One leaf, but that leaf could be anywhere on disk, and the whole page gets rewritten each time. Run it and watch the disk strip.' },
-        { t: 'The LSM-tree, since it turns writes into big sequential ones', ok: true },
         { t: 'A dead heat: both write each key to disk once', why: 'Neither writes a key just once. How many times each one does is exactly what this round measures.' },
+        { t: 'The LSM-tree: sequential writes', ok: true },
       ],
       explain: `That's the classic prediction: **LSM-trees shine on write-heavy workloads**. Let's see whether the model agrees.`,
     },
@@ -39,7 +39,7 @@ export const storageRace = {
       kind: 'do',
       eyebrow: 'Round 1',
       title: 'Run the inserts',
-      body: `Watch the two disk strips while it runs:\n\n**LSM-tree**: one write head moving steadily from block to block, sequential.\n**B-tree**: flashes scattered all over the disk, random.\n\nAnd keep an eye on the LSM puck. Partway through it may turn rose and **pause**.`,
+      body: `Run it, and watch the **disk blocks** strip under each lane: where does each engine's writing land? Keep an eye on the pucks, too.\n\nEach strip keeps its trail when its engine finishes.`,
       actions: [run('inserts', 'bench 1,000 random inserts', 'amber')],
       goal: (s) => ran(s, 'inserts'),
       goalText: 'Run the insert workload',
@@ -53,14 +53,26 @@ export const storageRace = {
     {
       kind: 'choice',
       eyebrow: 'Write amplification',
-      title: 'Where do the extra bytes come from?',
-      body: `**Write amplification** is the bytes that hit the disk divided by the bytes of data you actually wrote. Here, each 0.1 KiB record cost the LSM-tree about **1.0 KiB** of disk writes and the B-tree about **1.6 KiB**. Which explanation fits both numbers?`,
+      title: 'Where do the LSM-tree’s extra bytes come from?',
+      body: `**Write amplification** is the bytes that hit the disk divided by the bytes of data you actually wrote. Here, each 0.1 KiB record cost the LSM-tree about **1.0 KiB** of disk writes (see the scorecard). Where did the other 0.9 KiB come from?`,
       options: [
-        { t: 'Both write the record to their WAL; the LSM-tree then rewrites it at every flush and compaction, while the B-tree rewrites a whole 4 KiB page for each small change', ok: true },
-        { t: 'The LSM-tree\'s extra bytes are its Bloom filters, and the B-tree\'s are its write-ahead log', why: 'Bloom filters are tiny, about a byte or so per key. And the WAL is the smallest part of the B-tree\'s cost: it\'s the full-page rewrites that add up.' },
-        { t: 'Only the B-tree is amplified: the LSM-tree writes each record exactly once, sequentially', why: 'Sequential, yes, but not once. A record is written to the WAL, again when the memtable flushes, and again every time compaction merges its file.' },
+        { t: 'The Bloom filters stored next to every file', why: 'Bloom filters are tiny: about a byte or so per key. They can\'t account for nine times the record.' },
+        { t: 'Rewrites at each flush and compaction', ok: true },
+        { t: 'Only its write-ahead log, nothing else', why: 'The log is written once per record. The rest comes later: the memtable flush writes the record again, and every compaction that merges its file writes it once more.' },
       ],
-      explain: `Both engines pay. The LSM-tree pays by rewriting data as files are merged. The B-tree pays by rewriting full pages for tiny changes. For typical workloads the LSM-tree comes out lower, partly because its files have no half-empty pages and compress well. Lower write amplification means **more writes per second** from the same disk.`,
+      explain: `Right. A record is written to the log, again when the memtable flushes, and again each time compaction merges its file into a bigger one. Sequential writes, but several of them.`,
+    },
+    {
+      kind: 'choice',
+      eyebrow: 'Write amplification',
+      title: 'And the B-tree’s?',
+      body: `The B-tree wrote about **1.6 KiB** per 0.1 KiB record. What made up most of that?`,
+      options: [
+        { t: 'A whole 4 KiB page per small change', ok: true },
+        { t: 'Its write-ahead log, which logs every byte twice', why: 'The log holds each change once, and it\'s small. The big cost is elsewhere: what has to be written back to the data file.' },
+        { t: 'Splitting a page on every single insert', why: 'Splits happen only when a page is full, which is rare. Most inserts just change one page, but that whole page is written back.' },
+      ],
+      explain: `Both engines pay, in different ways. The LSM-tree rewrites data as files are merged. The B-tree rewrites full pages for tiny changes (here a few inserts share each page write). For typical workloads the LSM-tree comes out lower, partly because its files have no half-empty pages and compress well. Lower write amplification means **more writes per second** from the same disk.`,
     },
     {
       kind: 'info',
@@ -75,7 +87,7 @@ export const storageRace = {
       body: `Now a thousand **point lookups** of random existing keys. The LSM-tree has a Bloom filter on every SSTable. Who wins?`,
       options: [
         { t: 'The LSM-tree, thanks to its Bloom filters', why: 'Bloom filters cut wasted reads, but they can\'t make an LSM read cheaper than "go straight to the one page that has it".' },
-        { t: 'The B-tree, modestly: one known place per key', ok: true },
+        { t: 'The B-tree, modestly', ok: true },
         { t: 'The B-tree, by a mile', why: 'Run it and see. With Bloom filters the gap is fairly small.' },
       ],
       explain: `The B-tree has **exactly one place** for each key. An LSM read may have to consult several SSTables, and Bloom filters only make the extra ones cheap, not free.\n\nOne detail before you run it: last lesson, a lookup read **one page per level**. Real databases keep the upper levels, which are few and constantly used, **cached in memory**. So only the leaf page actually comes off the disk, which is why you'll see the B-tree at about one disk read per lookup.`,
@@ -84,7 +96,7 @@ export const storageRace = {
       kind: 'do',
       eyebrow: 'Round 2',
       title: 'Lookups and range scans',
-      body: `Run both workloads.\n\nFor **point lookups**, watch for the occasional hollow cyan block in the LSM lane. That's a Bloom filter false positive: a read that turned out to be wasted.\n\nFor **range scans**, a Bloom filter can't help, because you can't hash every key that *might* fall inside a range. The LSM-tree has to check every SSTable and merge what it finds, while the B-tree just walks along neighbouring leaves.`,
+      body: `Run both workloads and compare the read patterns in the disk strips.\n\nA hollow cyan block is a **wasted read**: a Bloom filter said "maybe", the file was opened, and the key wasn't there.`,
       actions: [run('reads', 'bench 1,000 point lookups'), run('ranges', 'bench 100 range scans')],
       goal: (s) => ran(s, 'reads') && ran(s, 'ranges'),
       goalText: 'Run both read workloads',
@@ -108,7 +120,7 @@ export const storageRace = {
       kind: 'do',
       eyebrow: 'Round 4',
       title: 'Disk space after deletes',
-      body: `First, a baseline. Look at **disk space used**: even at the start (the small | marks), the LSM-tree's files were *smaller than the raw data*. SSTables are packed full and compressed, while B-tree pages typically run about 70% full, leaving room for inserts.\n\nNow delete half the keys. The LSM-tree writes tiny tombstones, and compaction later rewrites its files *without* the dead data, so it shrinks.\n\nThe B-tree empties slots inside its pages, but those pages are scattered through the middle of the file. The space can be reused by future inserts, but it isn't given back. The file is now **fragmented**, and a background job (PostgreSQL's *VACUUM*, for example) has to tidy up.`,
+      body: `Look at **disk space used** on the scorecard: the small | marks show where each engine started, next to the raw data size.\n\nNow delete half the keys, then compare both bars with where they started.`,
       actions: [run('deletes', 'bench delete half the keys', 'rose')],
       goal: (s) => ran(s, 'deletes'),
       goalText: 'Run the delete workload',
@@ -119,8 +131,8 @@ export const storageRace = {
       title: 'Pick an engine',
       body: `You're building a service that ingests **millions of sensor readings per minute**. They're queried occasionally, mostly as "the last hour of readings from sensor X". Range scans, which the B-tree just won. Which engine would you start with?`,
       options: [
+        { t: 'An LSM-tree, for the write flood', ok: true },
         { t: 'A B-tree, because the queries are range scans', why: 'The B-tree does win range scans, but here they\'re occasional. Millions of writes a minute is the part that can break the system.' },
-        { t: 'An LSM-tree, built for heavy write throughput', ok: true },
         { t: 'It doesn\'t matter at this scale', why: 'At millions of writes a minute, write amplification and random I/O decide whether the disk keeps up at all.' },
       ],
       explain: `Choose for the **dominant** cost. A firehose of writes is the LSM-tree's home turf. The occasional range scan is slower, but affordable. It's even helped here: recent readings live in the newest SSTables, so a "last hour" query only touches a few files. That's why many time-series and logging databases are built on LSM-trees. A database of customer orders, read and updated a few rows at a time, is the classic B-tree case.`,
@@ -129,11 +141,11 @@ export const storageRace = {
       kind: 'choice',
       eyebrow: 'The honest answer',
       title: 'Score the rounds',
-      body: `Which summary matches what you saw, *and* gives the right reason for each result?`,
+      body: `The **rounds** row under the lanes shows every winner. Which summary matches it, *and* gives the right reason for each result?`,
       options: [
-        { t: 'LSM won inserts and lookups (Bloom filters make reads free); B-tree won ranges and deletes (no tombstones to write)', why: 'The B-tree won lookups: Bloom filters make wasted reads cheap, not free. And deletes went to the LSM-tree, whose tombstones are tiny and whose compaction reclaims space.' },
-        { t: 'LSM won inserts and deletes (sequential writes); B-tree won lookups and ranges (one known place per key, neighbouring leaves); hot keys tied (both absorb overwrites in memory)', ok: true },
-        { t: 'B-tree won inserts (each touches one page); LSM won ranges (its files are sorted); everything else tied', why: 'One page per insert, but scattered and rewritten whole. That\'s why the B-tree lost Round 1. And sorting doesn\'t save the LSM-tree on ranges: it still has to check every SSTable.' },
+        { t: 'LSM: inserts and lookups, since Bloom filters make every read free. B-tree: ranges and deletes, since it writes no tombstones', why: 'Check the rounds row: the B-tree won lookups (Bloom filters make wasted reads cheap, not free), and deletes went to the LSM-tree, whose tombstones are tiny and whose compaction reclaims space.' },
+        { t: 'B-tree: inserts, since each touches one page. LSM: ranges, since its files are sorted. Everything else: a tie', why: 'One page per insert, but scattered and rewritten whole. That\'s why the B-tree lost Round 1. And sorting doesn\'t save the LSM-tree on ranges: it still has to check every SSTable.' },
+        { t: 'LSM: inserts, deletes (sequential writes). B-tree: lookups, ranges (one place per key). Hot keys: tie (both cache them)', ok: true },
       ],
       explain: `So which engine is faster? **It depends on the workload.** LSM-trees lean towards writes, B-trees towards reads, but real results also depend on key and value sizes, how often you overwrite, cache size and hardware. Benchmarks are notoriously sensitive to these details, so test with *your* workload. And it isn't a strict either/or: some engines blend the two, for example several B-trees merged LSM-style.`,
     },

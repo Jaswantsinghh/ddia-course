@@ -13,20 +13,35 @@ export const derivedData = {
   num: '1.2',
   title: 'Derived data: the original and its copies',
   blurb: 'One database holds the facts. Caches, search indexes and dashboards are copies you can throw away and rebuild.',
-  minutes: 9,
+  minutes: 10,
   steps: [
     {
       kind: 'info',
       eyebrow: 'Follow the data',
-      title: 'One original, many copies',
-      body: `A furniture shop keeps its products in one database, on the left. Every fact (this lamp costs $55) is written there **first**, and **only once**. That database is the **system of record**, also called the *source of truth*.\n\nOn the right are three stores built *from* it:\n**Cache**: a small, fast copy of the most popular items, so common reads don't have to touch the main database.\n**Search index**: a list of which products contain which words.\n**Analytics**: a few summary numbers.\n\nThey hold **derived data**: copies reshaped so that particular reads are fast. The dashed lines are **pipelines**, jobs that copy each change across.`,
+      title: 'One original',
+      body: `A furniture shop keeps its products in one database, on the left. Every fact (this lamp costs $55) is written there **first**, and **only once**.\n\nThat database is the **system of record**, also called the *source of truth*. If anything else ever disagrees with it, this is the one to believe.`,
+      stage: { only: 'source' },
       enter: (db) => db.reset(),
+    },
+    {
+      kind: 'do',
+      eyebrow: 'Follow the data',
+      title: 'Meet the copies',
+      body: `On the right are three stores built *from* the source. Look at each one: the shell says what it keeps and why.\n\nAll three hold **derived data**: copies of the source, reshaped so that one particular kind of read is fast.`,
+      stage: { meet: true },
+      actions: [
+        { label: 'show cache', run: (db) => db.meet('cache') },
+        { label: 'show search index', run: (db) => db.meet('index') },
+        { label: 'show analytics', run: (db) => db.meet('stats') },
+      ],
+      goal: (s) => s.met.length >= 3,
+      goalText: 'Look at all three copies',
     },
     {
       kind: 'do',
       eyebrow: 'Writes',
       title: 'Change a price',
-      body: `Update the desk lamp. Watch the order: the source changes **first**, then dots travel down the pipelines to the copies that need to know.\n\nThe search index gets no dot. It only stores product *names*, and a price change doesn't touch any.`,
+      body: `The dashed lines are **pipelines**: jobs that copy each change from the source to the copies.\n\nUpdate the desk lamp. Watch the order: the source changes **first**, then dots travel down the pipelines to the copies that need to know.\n\nThe search index gets no dot. It only stores product *names*, and a price change doesn't touch any.`,
       actions: [{ label: 'update desk lamp → $49', run: (db) => db.update(1, 49), once: true, accent: 'amber' }],
       goal: (s) => s.writes >= 1 && !s.busy,
       goalText: 'Update a price',
@@ -47,11 +62,12 @@ export const derivedData = {
       kind: 'do',
       eyebrow: 'Drift',
       title: 'Break the pipeline',
-      body: `Pipelines fail: a job crashes, or someone forgets to update the cache. Pause the pipeline, then make two changes.\n\nThe copies keep answering questions, confidently and wrongly. Their badges turn **stale**, and the **stale values** meter counts how many things in the copies now disagree with the source.`,
+      body: `Pipelines fail: a job crashes, or someone forgets to update the cache. Pause the pipeline **first**, then make two changes.\n\nThe copies keep answering questions, confidently and wrongly. Their badges turn **stale**, and the **stale values** meter counts how many things in the copies now disagree with the source.`,
       actions: [
         { label: 'pause pipeline', run: (db) => db.setProp(false), once: true, accent: 'rose' },
-        { label: 'update oak desk → $199', run: (db) => db.update(2, 199), once: true, accent: 'amber' },
-        { label: 'add "desk mat" $25', run: (db) => db.insert('desk mat', 25), once: true, accent: 'amber' },
+        // Both changes wait for the pause, so the copies always fall behind (the next quiz depends on it).
+        { label: 'update oak desk → $199', run: (db) => (db.prop ? db.notYet("UPDATE products SET price = 199 WHERE name = 'oak desk'", 'pause the pipeline first') : db.update(2, 199)), once: true, accent: 'amber' },
+        { label: 'add "desk mat" $25', run: (db) => (db.prop ? db.notYet("INSERT INTO products VALUES ('desk mat', 25)", 'pause the pipeline first') : db.insert('desk mat', 25)), once: true, accent: 'amber' },
       ],
       goal: (s) => !s.prop && drift(s).total >= 2 && !s.busy,
       goalText: 'Make the copies drift from the source',
@@ -60,11 +76,18 @@ export const derivedData = {
       kind: 'choice',
       eyebrow: 'Who’s right?',
       title: 'Two prices for one desk',
-      body: `A customer buys the oak desk. The product page (served from the cache) says **$240**. The system of record says **$199**. What should they be charged?`,
+      // Read the two prices off the stage, so the question always describes what's on screen.
+      get body() {
+        const s = useDerived.getState()
+        const cached = s.cache?.[2]?.price ?? 240
+        const real = s.source.find((p) => p.id === 2)?.price ?? 199
+        return `A customer buys the oak desk. The product page (served from the cache) says **$${cached}**. The system of record says **$${real}**. What should they be charged?`
+      },
+      keepStage: true,
       options: [
-        { t: '$240: that\'s the price the customer saw', why: 'Showing $240 was a bug: the cache missed an update. The real price is the one in the source.' },
-        { t: '$199', ok: true },
-        { t: 'The lower one, just to be safe', why: 'Kind, but it\'s not a rule a system can work by. Next time the stale copy might be the cheaper one.' },
+        { t: '$199, the price in the system of record', ok: true },
+        { t: '$240, the price the customer saw on the page', why: 'Showing $240 was a bug: the cache missed an update. The real price is the one in the source.' },
+        { t: 'Whichever of the two is lower, to be safe', why: 'Kind, but it\'s not a rule a system can work by. Next time the stale copy might be the cheaper one.' },
       ],
       explain: `When a copy disagrees with the system of record, **the copy is wrong**. That one rule settles every argument. It also tells you how to fix things: throw the copy away and build it again from the source.`,
     },
@@ -88,8 +111,8 @@ export const derivedData = {
       body: `If the system of record were destroyed, could you rebuild it from the three copies?`,
       options: [
         { t: 'Yes: the cache holds whole rows, so copy those back', why: 'It holds whole rows, but only for the few popular items. The rest were never cached.' },
-        { t: 'Only partly', ok: true },
         { t: 'Yes: combine all three and nothing is missing', why: 'Combining doesn\'t help when none of them kept the missing facts. The index has no prices, and the summary has only totals.' },
+        { t: 'Only partly: each copy kept just its own slice', ok: true },
       ],
       explain: `Each copy kept only the slice it needed for its job: the cache has popular items, the index has words, the summary has totals. Let's see how bad it gets.`,
     },

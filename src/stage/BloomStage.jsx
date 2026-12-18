@@ -2,9 +2,8 @@
 //   mode 'filter': one 16-bit filter drawn in SVG; hash beams from the key to its bits.
 //   mode 'lsm':    five segments, each with a tiny filter in RAM; reads skip segments.
 //   mode 'tune':   false-positive curve vs bits per key + a 1,000-lookup experiment.
-//   mode 'tiers':  size-tiered vs leveled compaction diagrams.
 import { motion, AnimatePresence } from 'framer-motion'
-import { useBloom, M, K, SEG_M, KEY_COLORS, positions, theoryFP, bestK } from '../sim/bloom'
+import { useBloom, M, K, SEG_M, KEY_GLYPHS, GLYPH_CHAR, positions, theoryFP, bestK } from '../sim/bloom'
 import { Terminal } from './LogStage'
 import './Stage.css'
 import './LsmStage.css'
@@ -17,15 +16,27 @@ const VW = 1000, CELL = 52, GAP = 8, X0 = (VW - (M * (CELL + GAP) - GAP)) / 2
 const cx = (i) => X0 + i * (CELL + GAP) + CELL / 2
 const HX = [300, 500, 700], KY = 46, HY = 150, BY = 262
 
+/* a key's identity mark: a neutral shape, never a semantic hue */
+function Glyph({ shape, x, y, r = 4.5 }) {
+  const st = { fill: 'var(--text-2)' }
+  if (shape === 'triangle') return <polygon points={`${x},${y - r - 0.5} ${x + r + 0.6},${y + r - 0.5} ${x - r - 0.6},${y + r - 0.5}`} style={st} />
+  if (shape === 'square') return <rect x={x - r + 0.6} y={y - r + 0.6} width={2 * r - 1.2} height={2 * r - 1.2} style={st} />
+  if (shape === 'diamond') return <polygon points={`${x},${y - r - 0.5} ${x + r},${y} ${x},${y + r + 0.5} ${x - r},${y}`} style={st} />
+  if (shape === 'ring') return <circle cx={x} cy={y} r={r - 0.8} style={{ fill: 'none', stroke: 'var(--text-2)', strokeWidth: 1.6 }} />
+  return <circle cx={x} cy={y} r={r} style={st} />
+}
+const glyphOf = (k) => GLYPH_CHAR[KEY_GLYPHS[k]] || '●'
+
 function FilterDiagram() {
   const bits = useBloom((s) => s.bits)
   const op = useBloom((s) => s.op)
   const key = op?.key
   const pos = op?.pos || []
   const isAdd = op?.type === 'add' || op?.type === 'added'
+  const focus = op?.type === 'focus'
   const reached = op ? (op.type === 'add' || op.type === 'check' ? op.step + 1 : pos.length) : 0
-  const tone = isAdd ? 'amber' : op?.type === 'no' ? 'mint' : op?.type === 'fp' ? 'rose' : 'cyan'
-  const col = { amber: '#ffb547', cyan: '#5ee6ff', mint: '#6dffb3', rose: '#ff5d8f' }[tone]
+  const col = `var(--${focus ? 'text-2' : isAdd ? 'amber' : op?.type === 'no' ? 'mint' : op?.type === 'fp' ? 'rose' : 'cyan'})`
+  const zeros = op?.type === 'no' ? op.zeros || [op.zeroAt] : []
 
   return (
     <svg className="bl-svg" viewBox={`0 0 ${VW} 360`} preserveAspectRatio="xMidYMid meet">
@@ -35,14 +46,14 @@ function FilterDiagram() {
 
       {/* beams */}
       {key && pos.slice(0, reached).map((p, i) => {
-        const zero = op.type === 'no' && op.zeroAt === p
+        const zero = zeros.includes(p)
         return (
           <g key={key + op.type.slice(0, 3) + i}>
             <motion.path d={`M ${VW / 2} ${KY + 20} C ${VW / 2} ${HY - 40}, ${HX[i]} ${HY - 60}, ${HX[i]} ${HY - 22}`}
-              stroke={col} strokeWidth="2" fill="none" opacity=".9"
+              style={{ stroke: col }} strokeWidth="2" fill="none" opacity=".9"
               initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.28 }} />
             <motion.path d={`M ${HX[i]} ${HY + 22} C ${HX[i]} ${HY + 70}, ${cx(p)} ${BY - 70}, ${cx(p)} ${BY - 14}`}
-              stroke={zero ? '#ff5d8f' : col} strokeWidth="2" fill="none" strokeDasharray={zero ? '5 5' : 'none'}
+              style={{ stroke: zero ? 'var(--rose)' : col }} strokeWidth="2" fill="none" strokeDasharray={zero ? '5 5' : 'none'}
               initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.34, delay: 0.18 }} />
           </g>
         )
@@ -51,10 +62,10 @@ function FilterDiagram() {
       {/* key pill */}
       <AnimatePresence mode="wait">
         {key ? (
-          <motion.g key={key + isAdd} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <rect x={VW / 2 - 90} y={KY - 22} width="180" height="44" rx="12" fill="#0f1d33" stroke={col} strokeWidth="1.5" />
-            <text x={VW / 2 - 74} y={KY + 5} className="bl-verb">{isAdd ? 'add' : 'check'}</text>
-            <text x={VW / 2 + 18} y={KY + 7} className="bl-key" textAnchor="middle" fill={col}>{key}</text>
+          <motion.g key={key + isAdd + focus} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+            <rect x={VW / 2 - 90} y={KY - 22} width="180" height="44" rx="12" style={{ fill: 'var(--ink-3)', stroke: col }} strokeWidth="1.5" />
+            <text x={VW / 2 - 74} y={KY + 5} className="bl-verb">{isAdd ? 'add' : focus ? 'bits of' : 'check'}</text>
+            <text x={VW / 2 + 22} y={KY + 7} className="bl-key" textAnchor="middle" style={{ fill: col }}>{key}</text>
           </motion.g>
         ) : (
           <motion.text key="idle" x={VW / 2} y={KY + 6} textAnchor="middle" className="bl-idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>an empty filter: every bit is 0</motion.text>
@@ -68,7 +79,7 @@ function FilterDiagram() {
           <g key={i}>
             <rect x={x - 46} y={HY - 22} width="92" height="44" rx="22" className={`bl-hash ${lit ? 'is-lit' : ''}`} style={lit ? { stroke: col } : null} />
             <text x={x - 22} y={HY + 5} className="bl-hname">h{['₁', '₂', '₃'][i]}</text>
-            <text x={x + 20} y={HY + 6} className="bl-hout" textAnchor="middle" fill={lit ? col : '#2a4a7a'}>{lit ? pos[i] : '·'}</text>
+            <text x={x + 20} y={HY + 6} className="bl-hout" textAnchor="middle" style={{ fill: lit ? col : 'var(--line-3)' }}>{lit ? pos[i] : '·'}</text>
           </g>
         )
       })}
@@ -78,7 +89,8 @@ function FilterDiagram() {
         const on = who.length > 0
         const target = key && pos.slice(0, reached).includes(i)
         let cls = on ? 'is-on' : ''
-        if (target) cls += op.type === 'no' && op.zeroAt === i ? ' is-zero' : op.type === 'fp' ? ' is-fp' : isAdd ? ' is-write' : ' is-probe'
+        if (target) cls += zeros.includes(i) ? ' is-zero' : op.type === 'fp' ? ' is-fp' : isAdd ? ' is-write' : focus ? (who.length > 1 ? ' is-shared' : ' is-focus') : ' is-probe'
+        const others = focus && target ? who.filter((k) => k !== key) : []
         return (
           <g key={i}>
             <rect x={cx(i) - CELL / 2} y={BY - 12} width={CELL} height={64} rx="9" className={`bl-bit ${cls} ${target ? 'is-target' : ''}`} />
@@ -86,10 +98,12 @@ function FilterDiagram() {
             <text x={cx(i)} y={BY + 76} textAnchor="middle" className="bl-idx">{i}</text>
             {/* who set this bit */}
             {who.map((k, j) => (
-              <motion.circle key={k} cx={cx(i) - (who.length - 1) * 6 + j * 12} cy={BY - 26} r="4.5" fill={KEY_COLORS[k] || '#9fb0cc'}
-                initial={{ scale: 0 }} animate={{ scale: 1 }} transition={spring} />
+              <motion.g key={k} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
+                <Glyph shape={KEY_GLYPHS[k]} x={cx(i) - (who.length - 1) * 6 + j * 12} y={BY - 26} />
+              </motion.g>
             ))}
             {op?.type === 'no' && op.zeroAt === i && <text x={cx(i)} y={BY - 22} textAnchor="middle" className="bl-x">✕</text>}
+            {others.length > 0 && <text x={i >= M - 2 ? cx(i) + CELL / 2 : i <= 1 ? cx(i) - CELL / 2 : cx(i)} y={BY + 98} textAnchor={i >= M - 2 ? 'end' : i <= 1 ? 'start' : 'middle'} className="bl-also">also {others.join(', ')}</text>}
           </g>
         )
       })}
@@ -97,20 +111,21 @@ function FilterDiagram() {
   )
 }
 
+// An overlay in the diagram's corner, so the bits never shrink or jump when it appears.
 function KeyLegend() {
   const keys = useBloom((s) => s.keys)
   if (!keys.length) return null
-  return <span className="bl-legend-keys mono">{keys.map((k) => <span key={k}><i style={{ background: KEY_COLORS[k] }} />{k}</span>)}</span>
+  return <div className="bl-legend-keys mono" aria-label="Which key set each bit">{keys.map((k) => <span key={k}><i aria-hidden>{glyphOf(k)}</i>{k}</span>)}</div>
 }
 
 function Verdict() {
   const op = useBloom((s) => s.op)
   const map = {
-    no: ['mint', 'DEFINITELY NOT', 'a 0 bit means no key ever set it'],
-    maybe: ['amber', 'MAYBE…', 'every bit is 1, so we must open the file'],
-    verify: ['amber', 'OPENING FILE', 'reading the SSTable from disk'],
-    present: ['cyan', 'FOUND', 'the filter was right: it is in the file'],
-    fp: ['rose', 'FALSE POSITIVE', 'the bits were set by other keys'],
+    no: ['mint', 'Definitely not', 'a 0 bit means no key ever set it'],
+    maybe: ['amber', 'Maybe…', 'every bit is 1, so we must open the file'],
+    verify: ['amber', 'Opening the file', 'reading the SSTable from disk'],
+    present: ['cyan', 'Found', 'the filter was right: it is in the file'],
+    fp: ['rose', 'False positive', 'the bits were set by other keys'],
   }
   const v = op && map[op.type]
   return (
@@ -140,7 +155,7 @@ function FileStrip() {
         {keys.map((k) => (
           <motion.div key={k} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
             className={`kv kv-static bl-fk ${op?.type === 'present' && op.key === k ? 'is-found' : ''} ${op?.type === 'verify' ? 'is-beam' : ''}`}>
-            <span className="bl-dot" style={{ background: KEY_COLORS[k] }} /><span className="kv-k">{k}</span>
+            <span className="bl-dot" aria-hidden>{glyphOf(k)}</span><span className="kv-k">{k}</span>
           </motion.div>
         ))}
         {op?.type === 'fp' && <span className="bl-notthere mono">no “{op.key}” in here</span>}
@@ -154,11 +169,13 @@ function FilterMeters() {
   const stats = useBloom((s) => s.stats)
   const keys = useBloom((s) => s.keys)
   const set = bits.filter((b) => b.length).length
+  // Event meters show "—" until the first check; the bit count is state, so 0 is true.
+  const checked = stats.nos + stats.maybes > 0
   return (
     <div className="meters">
-      <div className="meter"><div className="meter-l">bits set</div><div className="meter-n">{set}<small> / {M}</small></div><div className="meter-s">{keys.length} keys × {K} hashes</div></div>
-      <div className={`meter ${stats.nos ? 'is-fast' : ''}`}><div className="meter-l">answered without disk</div><div className="meter-n">{stats.nos}</div><div className="meter-s">“definitely not”</div></div>
-      <div className={`meter ${stats.fps ? 'is-cost' : ''}`}><div className="meter-l">false positives</div><div className="meter-n">{stats.fps}</div><div className="meter-s">{stats.fps ? 'wasted one file read' : 'none yet'}</div></div>
+      <div className="meter"><div className="meter-l">bits set</div><div className="meter-n">{set}<small> / {M}</small></div><div className="meter-s">{keys.length} key{keys.length === 1 ? '' : 's'} × {K} hashes</div></div>
+      <div className={`meter ${stats.nos ? 'is-fast' : ''}`}><div className="meter-l">answered without disk</div><div className="meter-n">{checked ? stats.nos : '—'}</div><div className="meter-s">{checked ? '“definitely not”' : 'no checks yet'}</div></div>
+      <div className={`meter ${stats.fps ? 'is-cost' : ''}`}><div className="meter-l">false positives</div><div className="meter-n">{checked ? stats.fps : '—'}</div><div className="meter-s">{stats.fps ? 'wasted one file read' : checked ? 'none so far' : 'no checks yet'}</div></div>
     </div>
   )
 }
@@ -190,7 +207,7 @@ function LsmView() {
         <span className="chip chip-amber">DISK</span><span className="panel-t">5 SSTables</span>
         <span className="panel-sub">newest → oldest · each with a {SEG_M}-bit filter in RAM</span>
         <button className={`bl-toggle ${filtersOn ? 'is-on' : ''}`} onClick={() => toggle(!filtersOn)} disabled={busy} aria-pressed={filtersOn}>
-          <span className="bl-toggle-k" /> <span className="mono">bloom filters {filtersOn ? 'ON' : 'OFF'}</span>
+          <span className="bl-toggle-k" /> <span className="mono">Bloom filters {filtersOn ? 'on' : 'off'}</span>
         </button>
       </div>
       <div className="bl-lsm-row">
@@ -273,6 +290,7 @@ function TuneChart() {
         ))}
         {[1, 4, 8, 10, 12, 16].map((b) => <text key={b} x={bx(b)} y={CH - PB + 18} textAnchor="middle" className="bl-ax">{b}</text>)}
         <text x={(CW + PL) / 2} y={CH - 4} textAnchor="middle" className="bl-ax">bits per key</text>
+        <text transform={`translate(12 ${(PT + CH - PB) / 2}) rotate(-90)`} textAnchor="middle" className="bl-ax">false-positive rate (log)</text>
         <rect x={bx(10) - 2} y={by(0.01) - 2} width="4" height="4" fill="none" />
         <line x1={PL} x2={CW - PR} y1={by(0.01)} y2={by(0.01)} className="bl-target" />
         <text x={CW - PR - 4} y={by(0.01) - 6} textAnchor="end" className="bl-target-t">1% target</text>
@@ -300,13 +318,17 @@ function TrialGrid() {
     <div className="panel bl-trialp">
       <div className="panel-h"><span className="panel-t">1,000 lookups of missing keys</span>
         <span className="panel-sub">{trial ? `${trial.n} keys · ${trial.bpk * trial.n} bits · ${trial.k} hashes` : `filter of 400 keys at ${bpk} bits/key`}</span></div>
-      <div className="bl-grid1k">
-        {Array.from({ length: 1000 }, (_, i) => <span key={i} className={i < cells.length ? (cells[i] ? 'is-fp' : 'is-no') : ''} />)}
-      </div>
+      {trial ? (
+        <div className="bl-grid1k">
+          {Array.from({ length: 1000 }, (_, i) => <span key={i} className={i < cells.length ? (cells[i] ? 'is-fp' : 'is-no') : ''} />)}
+        </div>
+      ) : (
+        <div className="bl-grid-empty mono">Press a <b>bench</b> button to fire 1,000 lookups<br />for missing keys at that filter size</div>
+      )}
       <div className="bl-trial-foot mono">
         <span><i className="bl-sw is-no" /> definitely not: skipped</span>
         <span><i className="bl-sw is-fp" /> false positive: wasted read</span>
-        <b className={fpSoFar > 50 ? 'is-bad' : 'is-good'}>{trial ? `${fpSoFar} / ${trial.shown}` : 'not run yet'}</b>
+        {trial && <b className={fpSoFar > 0 ? 'is-bad' : ''}>{`${fpSoFar} / ${trial.shown}`}</b>}
       </div>
     </div>
   )
@@ -326,53 +348,6 @@ function TuneMeters() {
   )
 }
 
-/* ───────────────────────── mode: tiers ───────────────────────── */
-function Tiers({ focus }) {
-  const f = (k) => (focus && focus !== k ? 'is-dim' : focus === k ? 'is-focus' : '')
-  return (
-    <div className="bl-tiers">
-      <div className={`panel bl-tier ${f('size')}`}>
-        <div className="panel-h"><span className="panel-t">size-tiered</span><span className="panel-sub">cheap writes</span></div>
-        <div className="bl-st">
-          {[[1, 1, 1, 1], [4, 4], [16]].map((row, r) => (
-            <div key={r} className="bl-st-row">
-              <span className="bl-st-l mono">tier {r}</span>
-              <div className="bl-st-tables">
-                {row.map((w, i) => <motion.span key={i} className="bl-tbl" style={{ flexGrow: w }} initial={{ opacity: 0, scaleX: 0.4 }} animate={{ opacity: 1, scaleX: 1 }} transition={{ delay: r * 0.25 + i * 0.08, ...spring }}><i className="mono">a–z</i></motion.span>)}
-              </div>
-              {r < 2 && <span className="bl-merge mono">↓ merge same-size tables</span>}
-            </div>
-          ))}
-        </div>
-        <ul className="bl-tier-notes">
-          <li className="is-good">fewest rewrites: great for heavy writes</li>
-          <li className="is-bad">every tier covers all keys, so a read checks many tables</li>
-          <li className="is-bad">big merges need lots of temporary disk</li>
-        </ul>
-      </div>
-      <div className={`panel bl-tier ${f('level')}`}>
-        <div className="panel-h"><span className="panel-t">leveled</span><span className="panel-sub">cheap reads</span></div>
-        <div className="bl-st">
-          {[[['a–z', 'a–z', 'a–z']], [['a–m', 'n–z']], [['a–f', 'g–m', 'n–s', 't–z']], [['a–c', 'd–f', 'g–i', 'j–m', 'n–p', 'q–s', 't–v', 'w–z']]].map(([row], r) => (
-            <div key={r} className="bl-st-row">
-              <span className="bl-st-l mono">L{r}</span>
-              <div className="bl-st-tables">
-                {row.map((rg, i) => <motion.span key={i} className={`bl-tbl ${r === 0 ? 'is-l0' : ''}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: r * 0.2 + i * 0.05, ...spring }}><i className="mono">{rg}</i></motion.span>)}
-              </div>
-              {r === 0 && <span className="bl-merge mono">↓ merge into the matching key range</span>}
-            </div>
-          ))}
-        </div>
-        <ul className="bl-tier-notes">
-          <li className="is-good">below L0, at most one table per level can hold a key</li>
-          <li className="is-good">small, incremental merges; less spare disk</li>
-          <li className="is-bad">data is rewritten more often on its way down</li>
-        </ul>
-      </div>
-    </div>
-  )
-}
-
 export default function BloomStage({ show = {} }) {
   const term = useBloom((s) => s.term)
   const mode = show.mode || 'filter'
@@ -381,21 +356,18 @@ export default function BloomStage({ show = {} }) {
       {mode === 'filter' && (
         <div className="bl-top">
           <div className="panel ram bl-filterp">
-            <div className="panel-h"><span className="chip chip-violet">RAM</span><span className="panel-t">Bloom filter</span><span className="panel-sub">{M} bits · {K} hash functions · 2 bytes total</span><KeyLegend /></div>
-            <div className="bl-filter-body"><FilterDiagram /><Verdict /></div>
+            <div className="panel-h"><span className="chip chip-violet">RAM</span><span className="panel-t">Bloom filter</span><span className="panel-sub">{M} bits · {K} hash functions · 2 bytes total</span></div>
+            <div className="bl-filter-body"><FilterDiagram /><KeyLegend /><Verdict /></div>
           </div>
           <FileStrip />
         </div>
       )}
       {mode === 'lsm' && <div className="bl-top"><LsmView /></div>}
       {mode === 'tune' && <div className="bl-tune-top"><TuneChart /><TrialGrid /></div>}
-      {mode === 'tiers' && <Tiers focus={show.focus} />}
-      {mode !== 'tiers' && (
-        <div className="stage-bottom">
-          <Terminal term={term} />
-          {mode === 'filter' ? <FilterMeters /> : mode === 'lsm' ? <LsmMeters /> : <TuneMeters />}
-        </div>
-      )}
+      <div className="stage-bottom">
+        <Terminal term={term} />
+        {mode === 'filter' ? <FilterMeters /> : mode === 'lsm' ? <LsmMeters /> : <TuneMeters />}
+      </div>
     </div>
   )
 }

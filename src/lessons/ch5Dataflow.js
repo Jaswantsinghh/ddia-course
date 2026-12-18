@@ -1,5 +1,5 @@
 // Lesson 5.4: modes of dataflow - through databases, through service calls (RPC), and through
-// message brokers; plus idempotency and a brief look at durable execution.
+// message brokers; plus idempotency.
 // Original explanations and dataset; concepts follow DDIA (2nd ed.) Chapter 5, "Modes of Dataflow".
 import { useDataflow } from '../sim/ch5Dataflow'
 import Ch5DataflowStage from '../stage/Ch5DataflowStage'
@@ -27,7 +27,7 @@ export const dataflow = {
       eyebrow: 'Old rows, new code',
       title: 'Read five years of data with today\'s code',
       stage: { view: 'db' },
-      body: `Today's code is **v5** and expects five columns. Read every row with it and watch the cells marked "not stored": columns that didn't exist when the row was written.`,
+      body: `Today's code is **v4**, the version that wrote the newest row, and it expects five columns. Read every row with it and watch the cells marked "not stored": columns that didn't exist when the row was written.`,
       actions: [
         { label: 'read every parcel with today\'s code', run: (db) => db.readAll(), once: true },
       ],
@@ -66,15 +66,15 @@ export const dataflow = {
       kind: 'choice',
       eyebrow: 'Think about it',
       title: 'Was order 2 paid?',
-      stage: { view: 'rpc', focus: 'checkout' },
+      stage: { view: 'rpc', focus: 'checkout', veil: true },
       enter: (db) => { if (db.timeouts < 1) db.seed('timeout') },
-      body: `The checkout waited and gave up: a **timeout**. From the checkout's point of view, was the customer charged for order 2?`,
+      body: `The checkout waited and gave up: a **timeout**. The stage now shows only what the checkout can see. From its point of view, was the customer charged for order 2?`,
       options: [
-        { t: 'No: a timeout means the request didn\'t go through', why: 'Look at the payments service. The request arrived and the charge was made; only the reply was lost.' },
+        { t: 'No: a timeout means the request didn\'t go through', why: 'A lost request and a lost reply look exactly the same from here: no answer. The request may well have arrived and been charged.' },
         { t: 'It can\'t tell whether the charge happened', ok: true },
         { t: 'Yes: requests always reach the server in the end', why: 'Requests get lost too. The checkout would see exactly the same timeout either way.' },
       ],
-      explain: `A timeout tells you nothing about what happened on the other side. The request may have been lost, or it may have succeeded and only the reply was lost. The checkout can't tell which. That uncertainty is what makes network calls so different from local function calls.`,
+      explain: `A timeout tells you nothing about what happened on the other side. The request may have been lost, or it may have succeeded and only the reply was lost. The checkout can't tell which. That uncertainty is what makes network calls so different from local function calls.\n\nContinue to lift the cover and see what really happened.`,
     },
     {
       kind: 'do',
@@ -82,7 +82,7 @@ export const dataflow = {
       title: 'Just retry',
       stage: { view: 'rpc', focus: 'payments' },
       enter: (db) => { if (db.timeouts < 1) db.seed('timeout') },
-      body: `The usual response to a timeout is to try again. Retry order 2 and watch the payments ledger.`,
+      body: `Here's the side the checkout couldn't see: order 2 **was** charged; only the reply was lost.\n\nThe usual response to a timeout is to try again. Retry order 2 and watch the payments ledger.`,
       actions: [
         { label: 'retry order 2', run: (db) => db.retry(2), once: true },
       ],
@@ -97,12 +97,20 @@ export const dataflow = {
       enter: (db) => { if (db.duplicates < 1) db.seed('double') },
       body: `An operation is **idempotent** when doing it twice has the same effect as doing it once. A payment isn't, unless you make it so.\n\nThe checkout attaches an **idempotency key** (here, the order number) to each payment and reuses it on every retry. The payments service remembers keys it has seen and, for a repeat, returns the first result instead of charging again.\n\nSwitch it on first, then repeat the lost-reply scenario with order 3.`,
       actions: [
-        { label: 'checkout: send an idempotency key', run: (db) => db.setIdempotency(true), once: true, accent: 'violet' },
+        { label: 'checkout: send an idempotency key', run: (db) => db.setIdempotency(true), once: true },
         { label: 'pay for order 3 (the reply gets lost)', run: (db) => db.pay(3, { loseReply: true }), once: true },
         { label: 'retry order 3', run: (db) => db.retry(3) },
       ],
       goal: (s) => s.retriedSafe >= 1,
       goalText: 'Retry order 3 without a second charge',
+    },
+    {
+      kind: 'info',
+      eyebrow: 'Versions on the wire',
+      title: 'Servers first, clients later',
+      stage: { view: 'rpc', versions: true },
+      enter: (db) => { if (db.retriedSafe < 1) db.seed('safe') },
+      body: `Service calls carry encoded bytes too, so compatibility matters here as well. Servers are usually upgraded before their clients. So a new server must read requests from old clients (**backward compatibility**), and old clients must read replies from the new server (**forward compatibility**).`,
     },
     {
       kind: 'do',
@@ -122,34 +130,38 @@ export const dataflow = {
     {
       kind: 'info',
       eyebrow: 'Name it',
-      title: 'Brokers, and versions on the wire',
+      title: 'The broker decouples them',
       stage: { view: 'broker' },
-      body: `The parcel service never noticed the email service was down: the broker **decoupled** them. It passes the bytes on unchanged, so publisher and consumers can be on different code versions.\n\nThe same goes for service calls. Servers are usually upgraded before their clients, so a new server must read requests from old clients (backward compatibility), and old clients must read replies from the new server (forward compatibility).\n\nA last relative: **durable execution** engines record each step of a multi-step job, so after a crash it resumes instead of starting over.`,
+      enter: (db) => { if (!db.drained) db.seed('done') },
+      body: `The parcel service never noticed the email service was down: the broker **decoupled** them. It passes the bytes on unchanged, so publisher and consumers can be on different code versions.`,
     },
     {
       kind: 'choice',
       eyebrow: 'Check yourself',
       title: 'A new field in flight',
       stage: { view: 'broker', focus: 'email' },
+      enter: (db) => { if (!db.drained) db.seed('done') },
       body: `The parcel service starts adding a new field to its events. The email service is still on last month's code. What should the email service's decoder do with these messages?`,
       options: [
         { t: 'Reject them until the email service is upgraded', why: 'Then customers get no emails, and the messages pile up for no good reason.' },
-        { t: 'Skip the field it doesn\'t know and handle the rest', ok: true },
         { t: 'Wait for the broker to convert them to the old format', why: 'A broker delivers the bytes it was given; it doesn\'t know or change their schema.' },
+        { t: 'Skip the field it doesn\'t know and handle the rest', ok: true },
       ],
       explain: `It's forward compatibility again, as in lesson 5.1: old code reading newer data, skipping (and if it passes the message on, keeping) what it doesn't understand.`,
     },
     {
       kind: 'done',
       title: 'Chapter 5, taken apart.',
-      body: `That's Chapter 5: encoded bytes outlive the code that wrote them, so every format change has to work **in both directions**. Defaults and keeping unknown fields make that possible, and idempotency keys make network retries safe.\n\nChapter 6, replication, is being built in the open. Star or watch the repo on GitHub to hear when it lands.`,
-      stage: { view: 'broker' },
+      body: `That's Chapter 5: encoded bytes outlive the code that wrote them, so every format change has to work **in both directions**. Defaults and keeping unknown fields make that possible, and idempotency keys make network retries safe.\n\nChapter 6, replication, is being built in the open. [Star or watch the repo on GitHub](https://github.com/Jaswantsinghh/ddia-course) to hear when it lands.`,
+      stage: { view: 'done' },
+      enter: (db) => db.seed('done'),
       recap: [
         'In a database, data outlives code: old rows are read by new code',
         'Missing columns are filled from defaults on read, not by rewriting',
         'A network call can time out with an unknown outcome',
         'Idempotency keys turn a dangerous retry into a safe one',
         'Brokers hold messages until consumers are ready, bytes unchanged',
+        'Related, later in the book: durable execution resumes a crashed multi-step job',
       ],
     },
   ],

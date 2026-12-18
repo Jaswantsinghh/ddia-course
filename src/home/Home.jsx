@@ -18,7 +18,7 @@ function LiveLog() {
   }, [])
   return (
     <div className="livelog" aria-hidden>
-      <div className="ll-h mono"><span className="chip chip-amber">DISK</span> database.log <span className="ll-rec">● REC</span></div>
+      <div className="ll-h mono"><span className="chip chip-amber">DISK</span> database.log <span className="ll-rec">● rec</span></div>
       <div className="ll-body">
         {recs.map((r, idx) => (
           <motion.div key={r.i} className={`ll-rec-row mono ${idx === recs.length - 1 ? 'is-new' : ''}`} layout initial={{ opacity: 0, x: 40, filter: 'brightness(3)' }} animate={{ opacity: 1, x: 0, filter: 'brightness(1)' }} transition={{ type: 'spring', stiffness: 300, damping: 28 }}>
@@ -55,8 +55,11 @@ export default function Home({ onOpen }) {
             Each lesson is a live system you poke until the idea clicks.
           </motion.p>
           <motion.div className="hero-cta" {...fade(0.45)}>
-            <button className="btn btn-primary" onClick={() => onOpen(nextId)}>{done.length ? 'Continue' : 'Start'}: {next.title} →</button>
-            <span className="hero-note mono">lesson {next.num} · ~{next.minutes} min · no setup</span>
+            <button className="btn btn-primary" onClick={() => onOpen(nextId)}>{done.length ? 'Continue with' : 'Start'} lesson {next.num} →</button>
+            <span className="hero-note">
+              <span className="hero-note-t">{next.title}</span>
+              <span className="mono">~{next.minutes} min · {done.length ? `you’ve finished ${done.length} of ${total}` : 'no setup'}</span>
+            </span>
             {nextId !== 'simplest-db' && !done.includes('simplest-db') && (
               <button className="hero-alt" onClick={() => onOpen('simplest-db')}>or jump straight to building a database (4.1) →</button>
             )}
@@ -73,7 +76,9 @@ export default function Home({ onOpen }) {
           <p>Four arcs, from one machine to many to the ethics of it all. Chapters with lessons are playable now; the rest are being built in the open, one lesson at a time.</p>
         </div>
         {ARCS.map((arc, ai) => (
-          <motion.div key={arc.id} className="arc" initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ duration: 0.6, delay: ai * 0.05 }}>
+          // Only a small rise on reveal, never a fade: cards are readable even before they scroll into
+          // view (find in page, anchor jumps, a fast fling to the bottom).
+          <motion.div key={arc.id} className="arc" initial={{ y: 14 }} whileInView={{ y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ duration: 0.6, delay: ai * 0.05 }}>
             <div className="arc-side">
               <div className="arc-num">{arc.id}</div>
               <div className="arc-name">{arc.name}</div>
@@ -82,6 +87,12 @@ export default function Home({ onOpen }) {
             <div className="arc-chapters">
               {arc.chapters.map((ch) => {
                 const live = !!ch.lessons
+                const playable = live ? ch.lessons.filter((l) => l.id && LESSONS[l.id]) : []
+                const doneHere = playable.filter((l) => done.includes(l.id)).length
+                const label = !live ? 'soon'
+                  : doneHere === playable.length && doneHere ? 'all done'
+                  : doneHere ? `${doneHere} of ${playable.length} done`
+                  : playable.length === ch.lessons.length ? `${playable.length} lessons` : 'in progress'
                 return (
                   <div key={ch.n} className={`ch ${live ? 'is-live' : ''}`}>
                     <div className="ch-row">
@@ -90,19 +101,28 @@ export default function Home({ onOpen }) {
                         <div className="ch-t">{ch.title}</div>
                         <div className="ch-hook">{ch.hook}</div>
                       </div>
-                      <span className={`pill mono ${live ? 'pill-live' : ''}`}>{!live ? 'soon' : ch.lessons.every((l) => l.id && LESSONS[l.id]) ? `${ch.lessons.length} lessons · playable` : 'in progress'}</span>
+                      <span className={`pill mono ${live ? 'pill-live' : ''} ${doneHere ? 'pill-done' : ''}`}>{label}</span>
                     </div>
+                    {doneHere > 0 && (
+                      <div className="ch-prog" role="progressbar" aria-label={`Chapter ${ch.n} progress`} aria-valuemin={0} aria-valuemax={playable.length} aria-valuenow={doneHere}>
+                        <i style={{ width: `${(doneHere / playable.length) * 100}%` }} />
+                      </div>
+                    )}
                     {live && (
                       <ol className="lessons">
                         {ch.lessons.map((l) => {
                           const ok = l.id && LESSONS[l.id]
                           const isDone = ok && done.includes(l.id)
+                          const isNext = ok && l.id === nextId
                           return (
                             <li key={l.num}>
-                              <button className={`lsn ${ok ? 'is-open' : ''} ${isDone ? 'is-done' : ''}`} disabled={!ok} onClick={() => ok && onOpen(l.id)}>
-                                <span className="lsn-n mono">{l.num}</span>
+                              <button className={`lsn ${ok ? 'is-open' : ''} ${isDone ? 'is-done' : ''} ${isNext ? 'is-next' : ''}`} disabled={!ok} onClick={() => ok && onOpen(l.id)}>
+                                <span className="lsn-n mono">{isDone ? <span aria-label={`${l.num}, done`}>✓</span> : l.num}</span>
                                 <span className="lsn-t">{l.title}</span>
-                                <span className="lsn-s mono">{isDone ? '✓ review' : ok ? 'start →' : 'soon'}</span>
+                                <span className="lsn-s mono">
+                                  {ok && <span className="lsn-min">{LESSONS[l.id].minutes} min</span>}
+                                  <span className="lsn-go">{isDone ? 'review' : ok ? (isNext && done.length ? 'continue →' : 'start →') : 'soon'}</span>
+                                </span>
                               </button>
                             </li>
                           )

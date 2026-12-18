@@ -11,6 +11,11 @@ export const BASE_SCHEMA = [
   { tag: 3, name: 'stops', type: 'string', repeated: true },
 ]
 const BASE_RECORD = { parcelId: 'PX-4471', weightGrams: 2300, stops: ['Leeds', 'York'] }
+// two more records written last year (with the weight at tag 2), for the tag-reuse step
+const OLD_RECORDS = [
+  { parcelId: 'PX-1022', massGrams: 410, stops: ['Hull'] },
+  { parcelId: 'PX-1877', massGrams: 1250, stops: ['Leeds', 'Ripon'] },
+]
 
 const utf8 = (s) => [...new TextEncoder().encode(s)]
 
@@ -42,11 +47,11 @@ export function encodeBinary(schema, rec) {
     const vals = f.repeated ? rec[f.name] : [rec[f.name]]
     for (const v of vals) {
       const wire = f.type === 'int' ? 0 : 2
-      groups.push({ kind: 'key', field: f.name, bytes: [(f.tag << 3) | wire], label: `tag ${f.tag} · ${f.type === 'int' ? 'number' : 'text'}` })
+      groups.push({ kind: 'key', field: f.name, tag: f.tag, bytes: [(f.tag << 3) | wire], label: `tag ${f.tag}`, sub: f.type === 'int' ? 'number' : 'text' })
       if (f.type === 'int') groups.push({ kind: 'value', field: f.name, bytes: varint(v), label: `${v.toLocaleString('en-US')}` })
       else {
         const body = utf8(v)
-        groups.push({ kind: 'len', field: f.name, bytes: varint(body.length), label: `${body.length} bytes` })
+        groups.push({ kind: 'len', field: f.name, bytes: varint(body.length), label: 'length', sub: `${body.length} bytes` })
         groups.push({ kind: 'value', field: f.name, bytes: body, label: `"${v}"`, text: true })
       }
     }
@@ -64,7 +69,7 @@ export function decodeBinary(groups, schema) {
     const tag = g.bytes[0] >> 3
     const f = schema.find((x) => x.tag === tag)
     const val = groups[i + 1].kind === 'len' ? new TextDecoder().decode(new Uint8Array(groups[i + 2].bytes)) : groups[i + 1].bytes.reduceRight((n, b) => n * 128 + (b & 0x7f), 0)
-    if (!f) continue
+    if (!f || f.reserved) continue   // unknown or reserved tags are skipped
     if (f.repeated) (out[f.name] ||= []).push(val)
     else out[f.name] = val
   }
@@ -77,6 +82,10 @@ const initial = () => ({
   json: null,            // cells, once encoded
   bin: null,             // groups, once encoded
   oldBin: null,          // bytes written by the old schema (kept for the tag-reuse step)
+  oldBins: null,         // three records written last year, all with the weight at tag 2
+  oldJson: null,         // the JSON of a record written before the rename
+  renameFlash: false,    // briefly marks the tag-2 key byte after the rename
+  resolved: false,       // the done frame: tag 2 reserved, insuredPence on a fresh tag
   cursor: null,          // { which: 'json' | 'bin', at } while bytes are being written
   weights: [],           // weights tried in the varint step
   renamed: false, renameBytesChanged: null,
@@ -117,7 +126,9 @@ export const useBinary = create((set, get) => ({
 
   setWeight: (w) => {
     const s = get()
-    if (s.busy || !s.bin || s.renamed) return false
+    if (s.busy) return false
+    if (!s.bin) { get().pushTerm(`weightGrams = ${w.toLocaleString('en-US')}`, 'not yet: encode the record with field tags first', 'hint'); return false }
+    if (s.renamed) return false
     const record = { ...s.record, weightGrams: w }
     const bin = encodeBinary(s.schema, record)
     const json = encodeJson(s.schema, record)
@@ -130,6 +141,7 @@ export const useBinary = create((set, get) => ({
   rename: () => {
     const s = get()
     if (s.busy || s.renamed) return false
+    const my = gen
     const before = binLen(s.bin)
     const jsonBefore = s.json.length
     const schema = s.schema.map((f) => (f.name === 'weightGrams' ? { ...f, name: 'massGrams' } : f))
@@ -138,8 +150,9 @@ export const useBinary = create((set, get) => ({
     const bin = encodeBinary(schema, record)
     const json = encodeJson(schema, record)
     const same = JSON.stringify(bin.map((g) => g.bytes)) === JSON.stringify(s.bin.map((g) => g.bytes))
-    set({ schema, record, bin, json, renamed: true, renameBytesChanged: same ? 0 : Math.abs(binLen(bin) - before) || 1 })
-    get().pushTerm('rename weightGrams → massGrams', `binary: ${same ? 'identical bytes' : 'bytes changed'} · JSON: ${jsonBefore} → ${json.length} bytes`)
+    set({ schema, record, bin, json, oldJson: s.json, renameFlash: true, renamed: true, renameBytesChanged: same ? 0 : Math.abs(binLen(bin) - before) || 1 })
+    get().pushTerm('rename weightGrams → massGrams', `binary: ${same ? '0 bytes changed' : 'bytes changed'} · JSON: ${jsonBefore} → ${json.length} bytes, and last year's records still say weightGrams`)
+    setTimeout(() => { if (my === gen) set({ renameFlash: false }) }, 1400)
     return true
   },
 
@@ -148,22 +161,23 @@ export const useBinary = create((set, get) => ({
     const s = get()
     if (s.busy || s.reused) return false
     const oldBin = s.bin
+    const oldBins = [oldBin, ...OLD_RECORDS.map((r) => encodeBinary(s.schema, r))]
     const schema = [s.schema[0], { tag: 2, name: 'insuredPence', type: 'int' }, s.schema[2]]
-    set({ oldBin, schema, reused: true })
+    set({ oldBin, oldBins, schema, reused: true })
     get().pushTerm('delete massGrams · add insuredPence as tag 2', 'schema saved · old records on disk are unchanged')
     return true
   },
   decodeOld: async () => {
     const s = get()
     if (s.busy) return false
-    if (!s.reused) { get().pushTerm('decode an old record', 'nothing to compare yet: change the schema first', 'warn'); return false }
+    if (!s.reused) { get().pushTerm('decode an old record', 'not yet: change the schema first', 'hint'); return false }
     const my = ++gen
     set({ busy: true, cursor: { which: 'old', at: 0 } })
     await wait(600)
     if (my !== gen) return
-    const decodedOld = decodeBinary(s.oldBin, s.schema)
+    const decodedOld = s.oldBins.map((b) => decodeBinary(b, s.schema))
     set({ decodedOld, busy: false, cursor: null })
-    get().pushTerm('decode an old record with the new schema', `insuredPence = ${decodedOld.insuredPence} · no error raised`, 'warn')
+    get().pushTerm('decode last year\'s records with the new schema', `${decodedOld.length} records · insuredPence = ${decodedOld.map((d) => d.insuredPence.toLocaleString('en-US')).join(', ')} · no error raised`, 'cost')
     return true
   },
 
@@ -172,17 +186,26 @@ export const useBinary = create((set, get) => ({
     const s = initial()
     s.json = encodeJson(s.schema, s.record)
     s.bin = encodeBinary(s.schema, s.record)
-    if (what === 'renamed' || what === 'reused') {
+    if (what === 'renamed' || what === 'reused' || what === 'resolved') {
       s.schema = s.schema.map((f) => (f.name === 'weightGrams' ? { ...f, name: 'massGrams' } : f))
       s.record = { parcelId: s.record.parcelId, massGrams: s.record.weightGrams, stops: s.record.stops }
       s.json = encodeJson(s.schema, s.record); s.bin = encodeBinary(s.schema, s.record)
+      s.oldJson = encodeJson(BASE_SCHEMA, BASE_RECORD)
       s.renamed = true; s.renameBytesChanged = 0
     }
-    if (what === 'reused') {
+    if (what === 'reused' || what === 'resolved') {
       s.oldBin = s.bin
+      s.oldBins = [s.bin, ...OLD_RECORDS.map((r) => encodeBinary(s.schema, r))]
       s.schema = [s.schema[0], { tag: 2, name: 'insuredPence', type: 'int' }, s.schema[2]]
       s.reused = true
-      s.decodedOld = decodeBinary(s.oldBin, s.schema)
+      s.decodedOld = s.oldBins.map((b) => decodeBinary(b, s.schema))
+    }
+    // the fixed schema: tag 2 is reserved for ever, insuredPence gets a fresh tag
+    if (what === 'resolved') {
+      s.schema = [s.schema[0], { tag: 2, name: 'massGrams', type: 'int', reserved: true }, s.schema[2], { tag: 4, name: 'insuredPence', type: 'int' }]
+      s.decodedOld = s.oldBins.map((b) => decodeBinary(b, s.schema))
+      s.resolved = true; s.oldJson = null
+      s.term = [{ id: 1, cmd: 'reserve tag 2 · add insuredPence as tag 4', out: `old records decode with tag 2 skipped · ${s.oldBins.length} of ${s.oldBins.length} read correctly`, tone: 'ok' }]
     }
     set(s)
   },

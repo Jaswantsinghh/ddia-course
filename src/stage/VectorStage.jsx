@@ -1,6 +1,6 @@
-// Stage for lesson 4.7: keyword search over an inverted index (mode 'text'), then a 2-D
+// Stage for lesson 4.8: keyword search over an inverted index (mode 'text'), then a 2-D
 // "embedding space" (modes 'space' | 'ivf' | 'hnsw') with flat, IVF and HNSW nearest-neighbour search.
-import { useMemo } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   useVec, POINTS, GROUPS, CENTROIDS, CELL_OF, LAYERS, EDGES, voronoiCell, dist, DOCS, INVERTED, K,
@@ -22,27 +22,42 @@ const GROUP_CENTERS = Object.keys(GROUPS).map((g) => {
    overlaps no dot, no query marker and no label already placed. The query label goes first. ── */
 const CHAR_W = 1.62 // ≈ advance of the 2.7-unit mono font
 const overlaps = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0
-function placeLabels(q) {
+// phones draw the map ~2.5px per unit, so labels are drawn 1.5× larger there (see VectorStage.css)
+const NARROW = '(max-width: 900px)'
+const useNarrow = () => useSyncExternalStore(
+  (cb) => { const m = window.matchMedia(NARROW); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb) },
+  () => window.matchMedia(NARROW).matches, () => false)
+
+function placeLabels(q, f = 1) {
   const dots = POINTS.map((p) => ({ id: p.id, x0: X(p.x) - 2.4, x1: X(p.x) + 2.4, y0: p.y - 2.4, y1: p.y + 2.4 }))
-  const placed = []
+  // the italic group names are fixed: reserve their space first so no dot label lands on them
+  const placed = GROUP_CENTERS.map((c) => {
+    const w = GROUPS[c.g].label.length * 1.55 * f
+    return { x0: X(c.x) - w / 2 - 0.5, x1: X(c.x) + w / 2 + 0.5, y0: c.y - 3 * f, y1: c.y + 0.8 }
+  })
   if (q) placed.push({ x0: X(q.x) - 3, x1: X(q.x) + 3, y0: q.y - 3, y1: q.y + 3 })
-  const free = (r, self) => !dots.some((d) => d.id !== self && overlaps(r, d)) && !placed.some((b) => overlaps(r, b))
+  // fewest collisions wins (0 = a free spot); ties go to the earlier, more natural candidate
+  const hits = (r, self) => dots.filter((d) => d.id !== self && overlaps(r, d)).length + placed.filter((b) => overlaps(r, b)).length
+  const best = (cands, mk, self) => cands.reduce((a, c) => { const n = hits(mk(c), self); return n < a.n ? { c, n } : a }, { c: cands[0], n: Infinity }).c
   const box = (x, y, w, h) => ({ x0: x - 0.3, x1: x + w + 0.3, y0: y - h, y1: y + 0.8 })
   const out = { pts: {} }
   if (q) {
-    const w = (q.label.length + 2) * 1.85, cx = X(q.x)
-    const cands = [[cx - w / 2, q.y - 4.4], [cx - w / 2, q.y + 6.6], [cx + 3.6, q.y + 1], [cx - 3.6 - w, q.y + 1]]
-    const pick = cands.find(([x, y]) => free(box(x, y, w, 3)) && x >= -4 && x + w <= X(100) + 6) || cands[0]
-    placed.push(box(pick[0], pick[1], w, 3))
+    const w = (q.label.length + 2) * 1.85 * f, cx = X(q.x)
+    const cands = [[cx - w / 2, q.y - 4.4], [cx - w / 2, q.y + 3.6 + 3 * f], [cx + 3.6, q.y + 1], [cx - 3.6 - w, q.y + 1],
+      [cx - w / 2, q.y - 8], [cx - w / 2, q.y + 7 + 3 * f], [cx + 3.6, q.y - 3], [cx - 3.6 - w, q.y - 3], [cx + 3.6, q.y + 5], [cx - 3.6 - w, q.y + 5]]
+      .filter(([x]) => x >= -4 && x + w <= X(100) + 6)
+    const pick = best(cands, ([x, y]) => box(x, y, w, 3 * f))
+    placed.push(box(pick[0], pick[1], w, 3 * f))
     out.q = { x: pick[0], y: pick[1] }
   }
   // dots nearest the query get first choice of spot
   const order = [...POINTS].sort((a, b) => (q ? dist(q, a) - dist(q, b) : a.id - b.id))
   order.forEach((p) => {
-    const w = p.w.length * CHAR_W, px = X(p.x)
-    const cands = [[px + 2.4, p.y + 1], [px - 2.4 - w, p.y + 1], [px - w / 2, p.y - 2.8], [px - w / 2, p.y + 5]]
-    const pick = cands.find(([x, y]) => free(box(x, y, w, 2.6), p.id)) || cands[0]
-    placed.push(box(pick[0], pick[1], w, 2.6))
+    const w = p.w.length * CHAR_W * f, px = X(p.x), h = 2.6 * f
+    const cands = [[px + 2.4, p.y + h / 2.6], [px - 2.4 - w, p.y + h / 2.6], [px - w / 2, p.y - 2.8], [px - w / 2, p.y + 2.4 + h],
+      [px + 2.4, p.y + 3.4 * f], [px - 2.4 - w, p.y + 3.4 * f], [px + 2.4, p.y - 1.4], [px - 2.4 - w, p.y - 1.4]]
+    const pick = best(cands, ([x, y]) => box(x, y, w, h), p.id)
+    placed.push(box(pick[0], pick[1], w, h))
     out.pts[p.id] = { x: pick[0], y: pick[1] }
   })
   return out
@@ -56,7 +71,7 @@ function TextView() {
   const result = op?.type === 'kwDone' ? op.result : null
   return (
     <div className="vec-top vec-text">
-      <div className="panel disk vec-docs">
+      <div className="panel vec-docs">
         <div className="panel-h"><span className="chip chip-amber">DISK</span><span className="panel-t">help-centre pages</span><span className="panel-sub">{DOCS.length} documents</span></div>
         <div className="vec-docs-body">
           {DOCS.map((d, i) => {
@@ -79,7 +94,7 @@ function TextView() {
         </div>
       </div>
       <div className="panel vec-inv">
-        <div className="panel-h"><span className="chip chip-amber">DISK</span><span className="panel-t">inverted index</span><span className="panel-sub">word → sorted list of pages</span></div>
+        <div className="panel-h"><span className="panel-t">inverted index</span><span className="panel-sub">word → sorted list of pages</span></div>
         <div className="vec-inv-body">
           {INVERTED.map(([t, list]) => {
             const ti = kw ? kw.terms.indexOf(t) : -1
@@ -137,11 +152,14 @@ function SpaceMap({ mode }) {
 
   const curLine = op?.type === 'flat' ? POINTS[op.i] : op?.type === 'ivfScan' ? POINTS[op.i] : null
   const centLine = op?.type === 'ivfCent' ? CENTROIDS[op.c] : null
-  const labels = useMemo(() => placeLabels(q), [q])
+  const narrow = useNarrow()
+  const labels = useMemo(() => placeLabels(q, narrow ? 1.5 : 1.1), [q, narrow])
   const showLines = q && op?.type !== 'stripe' && op?.type !== 'place' && !(mode === 'hnsw' && op?.type === 'hnsw')
 
   return (
     <svg className="vec-map" viewBox={`-6 -6 ${X(100) + 12} 112`} preserveAspectRatio="xMidYMid meet">
+      <text className="vec-axis" x={X(100)} y={104.5} textAnchor="end">dim 1 →</text>
+      <text className="vec-axis" x={-1} y={-2} textAnchor="start">dim 2 ↑</text>
       {/* faint grid */}
       {Array.from({ length: 11 }, (_, i) => (
         <g key={i} className="vec-grid">
@@ -230,8 +248,12 @@ function SpaceMap({ mode }) {
   )
 }
 
+const SEARCHING = ['stripe', 'flat', 'ivfCent', 'ivfPick', 'ivfScan', 'hnsw', 'kmeans']
+const trueTop = (q) => [...POINTS].sort((a, b) => dist(q, a) - dist(q, b)).slice(0, K).map((p) => p.id)
+
 function SidePanel({ mode }) {
   const { q, op, last, built } = useVec()
+  const truth = q ? trueTop(q) : []
   const layerNow = op?.type === 'hnsw' ? op.trace[op.step].layer : null
   return (
     <div className="panel vec-side">
@@ -255,18 +277,25 @@ function SidePanel({ mode }) {
           </div>
         )}
         {!q && <div className="vec-empty mono">No query yet</div>}
-        {q && !last && <div className="vec-empty mono">Query: “{q.label}”<br />{op && op.type !== 'place' ? 'Searching…' : 'Pick a search'}</div>}
+        {q && !last && <div className="vec-empty mono">Query: “{q.label}”<br />{SEARCHING.includes(op?.type) && op.type !== 'stripe' && op.type !== 'kmeans' ? 'Searching…' : 'Pick a search'}</div>}
         {q && last && (
           <>
             <div className="vec-method mono">{last.method === 'flat' ? 'Flat · exact' : last.method === 'ivf' ? `IVF · probes = ${last.nprobe}` : 'HNSW · approximate'}</div>
+            <div className="vec-res-h mono"><span>returned</span><span>distance</span></div>
             <ol className="vec-res">
-              {last.ids.map((id, i) => (
-                <motion.li key={id} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.08 }}>
-                  <span>{POINTS[id].w}</span>
-                  <em className="mono">{(dist(q, POINTS[id]) / 100).toFixed(2)}</em>
-                </motion.li>
-              ))}
+              {last.ids.map((id, i) => {
+                const ok = truth.includes(id)
+                return (
+                  <motion.li key={id} className={ok ? 'is-true' : 'is-wrong'} title={ok ? 'One of the true 3 nearest' : 'Not one of the true 3 nearest'}
+                    initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.08 }}>
+                    <span>{POINTS[id].w}</span>
+                    {ok ? <i className="vec-ok">✓</i> : <i className="vec-no">✕</i>}
+                    <em className="mono">{(dist(q, POINTS[id]) / 100).toFixed(2)}</em>
+                  </motion.li>
+                )
+              })}
             </ol>
+            <div className="vec-res-n mono">✓ = one of the true {K} nearest</div>
             {last.missed.length > 0 && (
               <div className="vec-missed mono">Missed: {last.missed.map((id) => POINTS[id].w).join(', ')}<br /><span>closer, but in a cell we didn’t probe</span></div>
             )}

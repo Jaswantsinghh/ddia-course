@@ -10,9 +10,9 @@ import './Ch1Stage.css'
 
 const KEYS = ['us', 'eu', 'asia']
 const COLX = { us: 100 / 6, eu: 50, asia: 500 / 6 }
-const USER_Y = 30
-const NODE_Y = 60
-const CABLE_Y = 74
+const USER_Y = 24
+const NODE_Y = 52
+const CABLE_Y = 68
 // cables: [a, b, how far the curve dips below the nodes]
 const CABLES = [['us', 'eu', 84], ['eu', 'asia', 84], ['us', 'asia', 96]]
 
@@ -49,6 +49,7 @@ function WorldMap() {
   const residency = useNodes((s) => s.residency)
   const recent = useNodes((s) => s.recent)
   const unknown = useNodes((s) => s.unknown)
+  const marks = useNodes((s) => s.marks)
   const fails = recent.filter((x) => x !== 'ok').length
   return (
     <div className="panel c1-map">
@@ -101,6 +102,19 @@ function WorldMap() {
           })}
         </AnimatePresence>
         {packets.map((p) => <Packet key={p.key} p={p} nodes={nodes} />)}
+        {/* failed requests stay at the users for a moment, so a run of failures piles up visibly */}
+        <AnimatePresence>
+          {marks.map((m) => {
+            const u = userPos(m.region)
+            const dx = ((m.key * 37) % 11) - 5, dy = 7 + ((m.key * 13) % 5)
+            return (
+              <motion.span key={m.key} className={`c1-mark mono c1-mark-${m.status}`} style={{ left: `${u.x + dx * 1.1}%`, top: `${u.y + dy}%` }}
+                initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+                {m.status === 'timeout' ? '?' : m.status === 'blocked' ? '⊘' : '✕'}
+              </motion.span>
+            )
+          })}
+        </AnimatePresence>
         <div className="c1-legend mono">
           <span><i className="c1-lg c1-lg-ok" />answered</span>
           <span><i className="c1-lg c1-lg-q">?</i>no reply (timeout)</span>
@@ -122,7 +136,8 @@ function Meters() {
         const avg = xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null
         const failing = !nodes.some((n) => n.up)
         const best = nodes.filter((n) => n.up).reduce((m, n) => Math.min(m, rtt(k, n.region)), Infinity)
-        const tone = failing ? 'is-cost' : avg == null ? '' : avg < 40 ? 'is-fast' : avg > 120 ? 'is-cost' : 'is-warn'
+        // Same threshold as lesson 1.1: over 60 ms, people notice.
+        const tone = failing ? 'is-cost' : avg == null ? '' : avg > 60 ? 'is-cost' : 'is-fast'
         return (
           <div key={k} className={`meter ${tone}`}>
             <div className="meter-l">{REGIONS[k].name}: user wait</div>

@@ -178,6 +178,8 @@ export const useVec = create((set, get) => ({
   ...initial(),
 
   reset: () => set(initial()),
+  // Called by the player on step change: drop in-flight highlights, keep a finished result as evidence.
+  settle: () => { const s = get(); if (!s.busy && s.op && s.op.type !== 'result' && s.op.type !== 'kwDone') set({ op: null }) },
 
   pushTerm: (cmd, out, tone = 'ok') =>
     set((s) => ({ term: [...s.term.slice(-5), { id: Math.random(), cmd, out, tone }] })),

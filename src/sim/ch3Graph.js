@@ -20,6 +20,9 @@ export const WITHIN = [
   ['Osaka', 'Japan'], ['Hanoi', 'Vietnam'],
 ]
 export const LIVES = [['rin', 'Porto'], ['ola', 'Porto'], ['teo', 'Faro'], ['mai', 'Hanoi'], ['ken', 'Osaka']]
+// one edge a tree can't hold: teo also points at a second place, through a different kind of edge.
+// No query below follows it, so every count in the lesson stays the same.
+export const BORN = [['teo', 'Osaka']]
 
 const inner = (place) => WITHIN.filter(([, p]) => p === place).map(([c]) => c)
 const residents = (place) => LIVES.filter(([, c]) => c === place).map(([p]) => p)
@@ -36,6 +39,7 @@ const initial = () => ({
   derived: [],      // rules: all derived inside(a, b) facts
   fixpoint: false,
   fixedRun: false, anyRun: false, sqlRun: false, askedEurope: false,
+  hot: null,        // [a, b] or [a]: a triple being hovered, lit on the graph
   term: [],
   busy: false,
 })
@@ -46,6 +50,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 export const useGraph = create((set, get) => ({
   ...initial(),
   reset: () => { gen++; set(initial()) },
+  settle: () => set({ hot: null }),
+  // the rules step opens with its two rules on screen, before anything is applied
+  showRules: () => { gen++; set({ ...initial(), term: get().term, mode: 'rules', query: { label: 'Rules', text: RULES_TEXT } }) },
   pushTerm: (cmd, out, tone = 'ok') => set((s) => ({ term: [...s.term.slice(-5), { id: Math.random(), cmd, out, tone }] })),
 
   // Walk from a place down "within" edges, then across "lives in" edges.
@@ -57,8 +64,8 @@ export const useGraph = create((set, get) => ({
     set({
       busy: true, mode: 'walk', visited: { [place]: 0 }, edgesLit: {}, found: [], missed: fixed ? [] : get().missed, hops: 0, rounds: [],
       query: fixed
-        ? { label: 'Exactly two hops', text: `(person) -[lives in]-> (city) -[within]-> (${place})` }
-        : { label: 'Any number of hops', text: `(person) -[lives in]-> (place) -[within]->* (${place})` },
+        ? { label: 'Exactly two hops', text: `(person)\n  -[lives in]-> (city)\n  -[within]-> (${place})` }
+        : { label: 'Any number of hops', text: `(person)\n  -[lives in]-> (place)\n  -[within]->* (${place})` },
     })
     get().pushTerm(`who lives in ${place}? (${fixed ? 'exactly two hops' : 'any number of hops'})`, 'walking the graph…')
     let frontier = [place]
@@ -91,7 +98,8 @@ export const useGraph = create((set, get) => ({
       visited: { ...s.visited, ...Object.fromEntries(people.map((p) => [p, s.hops + 1])) },
       fixedRun: s.fixedRun || fixed, anyRun: s.anyRun || !fixed,
     }))
-    get().pushTerm(`→ ${people.join(', ') || 'nobody'}`, missed.length ? `missed ${missed.join(', ')}: lives ${depthTo(missed[0], place)} hops away` : `found everyone inside ${place}`, missed.length ? 'warn' : 'ok')
+    // say how many were found, never why someone was missed: that's the next step's question
+    get().pushTerm(`→ ${people.join(', ') || 'nobody'}`, `${people.length} found · walked ${get().hops} hops`)
   },
 
   // The same question as a recursive query: grow a working set of places round by round.
@@ -214,12 +222,6 @@ export function allInside(place) {
   let f = [place]
   while (f.length) { f = f.flatMap(inner); out.push(...f) }
   return out
-}
-function depthTo(person, place) {
-  let c = LIVES.find(([p]) => p === person)[1]
-  let d = 1
-  while (c !== place) { c = WITHIN.find(([a]) => a === c)[1]; d++ }
-  return d
 }
 
 if (import.meta.env?.DEV && typeof window !== 'undefined') window.__graph = useGraph

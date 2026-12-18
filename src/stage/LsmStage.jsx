@@ -9,9 +9,9 @@ import './LsmStage.css'
 const spring = { type: 'spring', stiffness: 260, damping: 30 }
 
 /* one key/value row — shared layoutId makes it fly between panels */
-function Row({ e, cls = '' }) {
+function Row({ e, cls = '', title }) {
   return (
-    <motion.div layoutId={'e' + e.uid} layout transition={spring} className={`kv ${e.tomb ? 'is-tomb' : ''} ${e.dead ? 'is-dead' : ''} ${cls}`}>
+    <motion.div layoutId={'e' + e.uid} layout transition={spring} title={title} className={`kv ${e.tomb ? 'is-tomb' : ''} ${e.dead ? 'is-dead' : ''} ${cls}`}>
       <span className="kv-k">{e.key}</span>
       {e.tomb ? <span className="kv-tomb mono">tombstone</span> : <span className="kv-v">{e.value}</span>}
     </motion.div>
@@ -41,7 +41,7 @@ function SSTableDemo() {
                 </div>
               )
             })}
-            <div className="sparse-note mono">3 keys in memory<br />instead of 12</div>
+            <div className="sparse-note mono">3 keys in memory<br /> instead of 12</div>
           </div>
         </div>
       </div>
@@ -92,7 +92,7 @@ function Memtable() {
       </div>
       <div className="mt-body">
         {crashed && (
-          <div className="ram-wiped"><div className="static" /><div className="ram-wiped-t">MEMORY LOST</div><div className="ram-wiped-s">…but every write is also in the WAL</div></div>
+          <div className="ram-wiped"><div className="static" /><div className="ram-wiped-t">Memory lost</div><div className="ram-wiped-s">…but every write is also in the WAL</div></div>
         )}
         {!crashed && (
           <>
@@ -102,7 +102,7 @@ function Memtable() {
         )}
       </div>
       <div className="mt-fill"><div style={{ width: `${(mem.length / cap) * 100}%` }} /></div>
-      {op?.type === 'flushing' && <div className="flush-tag mono">FULL → flushing to disk</div>}
+      {op?.type === 'flushing' && <div className="flush-tag mono">full → flushing to disk</div>}
     </div>
   )
 }
@@ -135,13 +135,16 @@ function Segments() {
   const order = ['mem', ...segs.map((s) => s.id)]
   const probeIdx = (op?.type === 'probe' || op?.type === 'probeDone') ? order.indexOf(op.where) : -1
   const doneMiss = op?.type === 'probeDone' && op.where == null
+  // Same rule as the "stale copies" meter: an entry is stale when a newer segment holds its key.
+  const newestSeg = new Map()
+  segs.slice().reverse().forEach((sg) => sg.entries.forEach((e) => newestSeg.set(e.key, sg.id)))
 
   return (
     <div className="panel disk segs-panel">
       <div className="panel-h">
         <span className="chip chip-amber">DISK</span><span className="panel-t">SSTables</span>
         <span className="panel-sub">{segs.length} segment{segs.length === 1 ? '' : 's'} · immutable · reads go newest → oldest</span>
-        {op?.type === 'merge' && <span className="scanning">compacting<b>…</b></span>}
+        {op?.type === 'merge' && <span className="scanning ch4-live">compacting<b>…</b></span>}
       </div>
       <div className="lsm-segs">
         {segs.length === 0 && !merging && <div className="lsm-segs-empty mono">no segments yet: they appear when the memtable fills up</div>}
@@ -169,7 +172,9 @@ function Segments() {
                     const c = []
                     if ((op?.type === 'probe' || op?.type === 'probeDone') && op.uid === e.uid) c.push(op.result === 'tomb' ? 'is-tombhit' : 'is-found')
                     if (op?.type === 'merge' && op.key && e.key === op.key && !e.dead) c.push('is-head')
-                    return <Row key={e.uid} e={e} cls={c.join(' ')} />
+                    const shadow = !e.tomb && !e.dead && !merging && newestSeg.get(e.key) !== sg.id ? newestSeg.get(e.key) : null
+                    if (shadow) c.push('is-shadowed')
+                    return <Row key={e.uid} e={e} cls={c.join(' ')} title={shadow ? `Stale: shadowed by #${shadow}` : undefined} />
                   })}
                   {sg.entries.length === 0 && <div className="seg-drained mono">drained</div>}
                 </div>
@@ -210,12 +215,13 @@ function LsmMeters() {
 function DemoMeters() {
   const op = useLSM((s) => s.op)
   const demo = useLSM((s) => s.demo)
-  const read = op?.type === 'sparseDone' ? (op.found != null ? op.found - op.chosen * DEMO_BLOCK + 1 : null) : op?.type === 'sparse' && op.phase === 'block' ? op.pos - op.chosen * DEMO_BLOCK + 1 : null
+  const range = op?.type === 'range' || op?.type === 'rangeDone' ? op.hits.length : null
+  const read = range ?? (op?.type === 'sparseDone' ? (op.found != null ? op.found - op.chosen * DEMO_BLOCK + 1 : null) : op?.type === 'sparse' && op.phase === 'block' ? op.pos - op.chosen * DEMO_BLOCK + 1 : null)
   return (
     <div className="meters">
       <div className="meter"><div className="meter-l">on disk</div><div className="meter-n">{demo.length}<small> records</small></div><div className="meter-s">sorted, no duplicates</div></div>
       <div className="meter is-fast"><div className="meter-l">keys held in RAM</div><div className="meter-n">3<small> of 12</small></div><div className="meter-s">sparse: one per block</div></div>
-      <div className={`meter ${read ? 'is-fast' : ''}`}><div className="meter-l">last lookup read</div><div className="meter-n">{read ?? '—'}<small> records</small></div><div className="meter-s">{read ? `not ${demo.length}` : 'try a lookup'}</div></div>
+      <div className={`meter ${read ? 'is-fast' : ''}`}><div className="meter-l">last lookup read</div><div className="meter-n">{read ?? '—'}<small> records</small></div><div className="meter-s">{range != null ? '1 seek, then read forward' : read ? `not ${demo.length}` : 'shows your next lookup'}</div></div>
     </div>
   )
 }

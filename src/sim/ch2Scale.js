@@ -37,7 +37,9 @@ export function metrics(s) {
 const initial = () => ({
   mode: 'up', size: 0, nodes: 1, mult: 1,
   sawOverload: false, upHealthyAt4: false, upMaxedAt16: false, outHealthyAt16: false,
-  outCostAt16: null, term: [], busy: false,
+  outCostAt16: null,
+  upPer100At16: null,   // cost per 100 req/s of the largest machine at 16×, kept for the scale-out comparison
+  term: [], busy: false,
 })
 
 export const useScale = create((set, get) => ({
@@ -54,6 +56,7 @@ export const useScale = create((set, get) => ({
       upMaxedAt16: s.upMaxedAt16 || (s.mode === 'up' && s.mult >= 16 && s.size === SIZES.length - 1),
       outHealthyAt16: s.outHealthyAt16 || (s.mode === 'out' && s.mult >= 16 && m.healthy),
       outCostAt16: s.mode === 'out' && s.mult >= 16 && m.healthy ? m.cost : s.outCostAt16,
+      upPer100At16: s.mode === 'up' && s.mult >= 16 && s.size === SIZES.length - 1 ? Math.round((m.cost / m.cap) * 100) : s.upPer100At16,
     })
     const what = m.rt === Infinity ? 'overloaded · the queue grows without end' : `${Math.round(m.rt)} ms per request · ${Math.round(m.util * 100)}% busy`
     get().pushTerm(cmd, `${what} · $${m.cost.toLocaleString('en-US')}/month`, m.healthy ? 'ok' : 'warn')

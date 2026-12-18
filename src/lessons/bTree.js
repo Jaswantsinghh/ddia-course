@@ -1,4 +1,4 @@
-// Lesson 4.4 — B-trees: one page at a time.
+// Lesson 4.5 — B-trees: one page at a time.
 // Original explanations; concepts follow DDIA (2nd ed.) Chapter 4, "B-Trees".
 import { useBTree } from '../sim/btree'
 import BTreeStage from '../stage/BTreeStage'
@@ -11,7 +11,7 @@ export const bTree = {
   store: useBTree,
   Stage: BTreeStage,
   chapter: 4,
-  num: '4.4',
+  num: '4.5',
   title: 'B-trees: one page at a time',
   blurb: 'Fixed-size pages, overwritten in place, kept balanced by splitting. The index inside almost every relational database.',
   minutes: 14,
@@ -39,7 +39,7 @@ export const bTree = {
       body: `Look at the **pages read** meter after each lookup. What decides that number?`,
       options: [
         { t: 'How many keys are in the database', why: 'Not directly. Ten keys or ten million, a lookup only touches the pages on one root-to-leaf path.' },
-        { t: 'The depth of the tree: one page per level', ok: true },
+        { t: 'Tree depth: one page per level', ok: true },
         { t: 'How old the key is', why: 'That was the LSM-tree, where older keys sit in older segments. A B-tree has exactly one place for every key.' },
       ],
       explain: `One page per level, every time. That's why B-tree reads are **fast and predictable**: there's exactly one place each key can be, and the path to it is as long as the tree is deep.`,
@@ -61,7 +61,7 @@ export const bTree = {
       options: [
         { t: '44 went into leaf #2, which had room', why: 'Then a lookup for 44 would follow the root\'s boundaries (between 30 and 60) to leaf #3, and miss. A key can only live in the page its boundaries point to.' },
         { t: 'Leaf #3 now holds 5 keys; pages stretch when needed', why: 'Pages are fixed-size: that\'s what lets page n live at byte n × page size. A page can\'t grow.' },
-        { t: 'There are now two half-full leaves where #3 was, and the root has one more boundary', ok: true },
+        { t: 'Two half-full leaves, one new boundary', ok: true },
       ],
       explain: `The full page **splits**. Its five keys are divided between the old page and a brand-new one, and a **copy** of the first key of the new page goes up into the parent as a new boundary, so the root can route to both halves. Let's watch it happen.`,
     },
@@ -121,15 +121,22 @@ export const bTree = {
       kind: 'do',
       eyebrow: 'Reliability',
       title: 'Crash in the middle of a split',
-      body: `1. **Cut the power** while inserting \`55\`. The new page reaches disk, but the parent never hears about it.\n2. **get 52**. The key existed a moment ago, but now it's gone, stranded in an orphan page.\n3. **Restart**. The log still says "put 55", so recovery redoes that write from the start: it rewrites the half-split leaf and the parent from the log. The orphan page is no longer needed, and its slot is simply reused by the redone split.`,
+      body: `1. **Cut the power** while inserting \`55\`.\n2. **Look for 52**, a key that existed a moment ago.\n3. **Restart**, and watch what the log does.`,
       stage: WAL,
       actions: [
-        { label: 'put 50, put 55 ⚡ power cut mid-split', run: (db) => db.crashDemo(), once: true, accent: 'rose' },
+        { label: 'put 50, put 55, power cut mid-split', run: (db) => db.crashDemo(), once: true, accent: 'rose' },
         get(52),
         { label: 'restart → replay WAL', run: (db) => db.recover(), accent: 'amber' },
       ],
       goal: (s) => s.recoveries >= 1 && !s.busy,
       goalText: 'Crash mid-split, then recover from the WAL',
+    },
+    {
+      kind: 'info',
+      eyebrow: 'Reliability',
+      title: 'Redo from the log',
+      body: `The crash left the split's new page written but unreferenced: an **orphan**. Its keys, including 52, were unreachable from the root.\n\nOn restart, the log still said "put 55", so recovery **redid that write from the start**: it rebuilt the half-split leaf and its parent from the log. The orphan page was no longer needed, and its slot was reused by the redone split.`,
+      stage: WAL,
     },
     {
       kind: 'do',

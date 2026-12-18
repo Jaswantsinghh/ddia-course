@@ -32,12 +32,14 @@ const initial = () => ({
   view: 'requests',     // 'requests' | 'pages'
   reqs: [],             // { id, ms, pause }
   sorted: false,
+  sortedOnce: false,    // the median has been introduced (the shell only names it after that)
   spikes: false,
+  baseline: null,       // stats of the batch before pauses were added, for "was … ms" meters
   load: 0.3,            // how busy the server is, 0..1
   sent: 0, sentWithSpikes: 0, sentVeryBusy: 0,
   fan: 1,
   pages: [],            // { id, ms, calls, slowCalls }
-  pagesSent: 0, pagesAtFan: {},
+  pagesSent: 0, pagesAtFan: {}, slowShareAt: {}, // fan -> % of pages over 1 s in the last run
   term: [],
   busy: false,
 })
@@ -73,19 +75,21 @@ export const useLatency = create((set, get) => ({
       else {
         set({ busy: false })
         const st = stats(get().reqs)
-        get().pushTerm(`send ${n} requests`, `average ${st.mean} ms · median ${st.p50} ms · slowest ${st.max} ms`, st.p99 > 900 ? 'warn' : 'ok')
+        const med = get().sortedOnce ? ` · median ${st.p50} ms` : ''
+        get().pushTerm(`send ${n} requests`, `average ${st.mean} ms${med} · slowest ${st.max} ms`, st.p99 > 900 ? 'warn' : 'ok')
       }
     }
     loop()
   },
 
   sortBars: (on = true) => {
-    set({ sorted: on })
+    set((x) => ({ sorted: on, sortedOnce: x.sortedOnce || on }))
     get().pushTerm(on ? 'line them up, fastest to slowest' : 'back to arrival order', on ? 'the median is the bar in the middle' : 'bars in the order they arrived')
   },
 
   setSpikes: (on) => {
-    set({ spikes: on })
+    // remember the numbers from before the pauses, so the meters can show what changed
+    set((x) => ({ spikes: on, baseline: on && x.reqs.length ? stats(x.reqs) : null }))
     get().pushTerm(on ? 'add random pauses' : 'remove random pauses', on ? '1 request in 20 now freezes for about a second' : 'pauses gone', on ? 'warn' : 'ok')
   },
 
@@ -94,6 +98,9 @@ export const useLatency = create((set, get) => ({
     const pc = Math.round(load * 100)
     get().pushTerm(`make the server ${pc}% busy`, load >= 0.9 ? 'requests start queueing behind each other' : `about ${Math.round(meanAt(load))} ms on average`, load >= 0.9 ? 'warn' : 'ok')
   },
+
+  // empty the chart (a step that starts a new experiment); the sorted view and knobs stay
+  clearBars: () => { gen++; set({ reqs: [], baseline: null, busy: false, view: 'requests' }) },
 
   setFan: (fan) => {
     set({ fan, view: 'pages', pages: [] })
@@ -126,6 +133,7 @@ export const useLatency = create((set, get) => ({
       else {
         set({ busy: false })
         const slow = get().pages.filter((p) => p.ms >= SLOW).length
+        set((x) => ({ slowShareAt: { ...x.slowShareAt, [x.fan]: Math.round((slow / x.pages.length) * 100) } }))
         get().pushTerm(`load ${n} pages (${get().fan} backend call${get().fan > 1 ? 's' : ''} each)`, `${slow} of ${get().pages.length} pages took over a second`, slow > 20 ? 'warn' : 'ok')
       }
     }

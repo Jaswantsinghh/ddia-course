@@ -40,7 +40,7 @@
 .chip-amber { color: var(--amber); background: #ffb54714; border: 1px solid #ffb54744; }
 .chip-violet { color: var(--violet); background: #a78bfa14; border: 1px solid #a78bfa44; }
 .chip-cyan { color: var(--cyan); background: #5ee6ff14; border: 1px solid #5ee6ff44; }
-.scanning { margin-left: auto; font-family: var(--f-mono); font-size: 11px; color: var(--cyan); letter-spacing: .1em; text-transform: uppercase; }
+.scanning { margin-left: auto; font-family: var(--f-mono); font-size: 11px; color: var(--cyan); letter-spacing: .04em; }
 .scanning b { animation: blink 1s steps(2) infinite; }
 
 /* ── DISK ── */
@@ -50,11 +50,9 @@
   background: repeating-linear-gradient(180deg, transparent 0 41px, #1d335822 41px 42px);
 }
 .disk-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; z-index: 1; }
-.de-file { width: 260px; padding: 16px 18px; border-radius: 12px; border: 1px dashed var(--line-3); background: #0a142499; display: grid; gap: 10px; margin-bottom: 14px; box-shadow: 0 30px 80px -30px #ffb54733; }
+.de-file { width: 260px; padding: 16px 18px; border-radius: 12px; border: 1px dashed var(--line-3); background: color-mix(in srgb, var(--ink-2) 60%, transparent); display: grid; gap: 10px; margin-bottom: 14px; box-shadow: 0 30px 80px -30px color-mix(in srgb, var(--amber) 20%, transparent); }
 .de-row { display: flex; align-items: center; gap: 14px; height: 18px; }
 .de-ln { font-size: 11px; color: var(--text-3); width: 10px; }
-.de-row.is-ghost { opacity: .35; }
-.de-bar { height: 8px; flex: 1; border-radius: 4px; background: repeating-linear-gradient(90deg, var(--line-3) 0 6px, transparent 6px 10px); }
 .de-t { font-family: var(--f-display); font-size: 40px; line-height: 1; }
 .de-s { font-size: 12px; color: var(--text-3); }
 
@@ -66,7 +64,7 @@
   font-family: var(--f-mono); font-size: 13.5px;
   padding: 7px 10px;
   border-radius: 8px;
-  background: #0f1d33;
+  background: var(--ink-3);
   border: 1px solid var(--line-3);
   transition: background .25s, border-color .25s, box-shadow .25s, opacity .25s, transform .25s;
 }
@@ -74,14 +72,17 @@
 .rec-k { color: var(--amber); font-weight: 700; }
 .rec-c { color: var(--text-3); }
 .rec-v { color: var(--text); }
-.rec-nl { color: #2a4a7a; font-size: 10px; margin-left: 6px; }
+.rec-nl { color: var(--line-3); font-size: 10px; margin-left: 6px; }
 
-.rec.is-scanned { opacity: .55; border-color: #5ee6ff33; }
-.rec.is-beam { opacity: 1; background: #12314a; border-color: var(--cyan); box-shadow: var(--glow-cyan); transform: translateY(-2px); }
-.rec.is-match { border-color: var(--amber); opacity: 1; }
-.rec.is-best { box-shadow: var(--glow-amber); }
-.rec.is-found { opacity: 1; background: #0d3a46; border-color: var(--cyan); box-shadow: 0 0 0 4px #5ee6ff22, var(--glow-cyan); animation: found 1.4s var(--ease) infinite; }
-.rec.is-indexed { border-color: #a78bfa88; }
+.rec.is-stale .rec-v { color: var(--text-3); text-decoration: line-through; text-decoration-color: var(--text-4); }
+.rec.is-stale .rec-k { opacity: .6; }
+.rec.is-scanned { opacity: .55; border-color: color-mix(in srgb, var(--cyan) 20%, transparent); }
+.rec.is-beam { opacity: 1; background: color-mix(in srgb, var(--cyan) 14%, var(--ink-3)); border-color: var(--cyan); box-shadow: var(--glow-cyan); transform: translateY(-2px); }
+/* search matches are reads: cyan (amber means disk and writes) */
+.rec.is-match { border-color: var(--cyan); opacity: 1; }
+.rec.is-best { background: color-mix(in srgb, var(--cyan) 10%, var(--ink-3)); }
+.rec.is-found { opacity: 1; background: color-mix(in srgb, var(--cyan) 20%, var(--ink-3)); border-color: var(--cyan); box-shadow: 0 0 0 4px color-mix(in srgb, var(--cyan) 13%, transparent), var(--glow-cyan); animation: found 1.4s var(--ease) 1; }
+.rec.is-indexed { border-color: color-mix(in srgb, var(--violet) 53%, transparent); }
 .rec.is-indexed::after { content: '●'; position: absolute; top: -16px; right: 3px; font-size: 8px; color: var(--violet); }
 
 .eof { display: inline-flex; align-items: center; gap: 6px; font-family: var(--f-mono); font-size: 11px; letter-spacing: .14em; color: var(--text-3); padding: 7px 2px; }
@@ -100,7 +101,7 @@
 .tape-md .rec { font-size: 16px; padding: 10px 13px; }
 
 /* ── RAM ── */
-.ram { border-color: #a78bfa44; }
+.ram { border-color: color-mix(in srgb, var(--violet) 27%, transparent); }
 .ram::before, .ram::after { border-color: var(--violet); }
 .ram-body { flex: 1; min-height: 120px; padding: 12px; display: flex; flex-direction: column; gap: 6px; position: relative; overflow: hidden; }
 .ram-empty { font-family: var(--f-mono); font-size: 12px; color: var(--text-3); padding: 6px 4px; }
@@ -111,7 +112,17 @@
   background: #a78bfa0d; border: 1px solid #a78bfa26;
   transition: background .25s, border-color .25s, box-shadow .25s;
 }
-.ram-row.is-hot { background: #a78bfa26; border-color: var(--violet); box-shadow: 0 0 18px #a78bfa55; }
+.ram-row.is-hot { background: color-mix(in srgb, var(--violet) 15%, transparent); border-color: var(--violet); box-shadow: 0 0 18px color-mix(in srgb, var(--violet) 33%, transparent); }
+/* 4.1: the map entry a write just touched (a write: amber), plus the size delta it caused */
+.ram-row.is-write { border-color: var(--amber); animation: ram-write .6s var(--ease); }
+@keyframes ram-write { 0% { background: color-mix(in srgb, var(--amber) 30%, transparent) } 100% { background: color-mix(in srgb, var(--violet) 5%, transparent) } }
+.ram-size { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.ram-delta { font-weight: 600; color: var(--amber); padding: 0 6px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent); }
+.ram-unit { color: var(--text-3); }
+.ram-recovery { color: var(--rose); }
+.ram-recovery.is-done { font-weight: 600; }
+.scan-note { margin-left: auto; font-family: var(--f-mono); font-size: 11px; color: var(--cyan); }
+@media (prefers-reduced-motion: reduce) { .ram-row.is-write { animation: none; } .rec.is-found { animation: none; } }
 .ram-k { color: var(--amber); font-weight: 700; }
 .ram-arrow { color: var(--text-3); }
 .ram-v { color: var(--cyan); }
@@ -157,7 +168,9 @@
 .meter.is-fast { border-top-color: var(--cyan); }
 .meter.is-fast .meter-n { color: var(--cyan); }
 .meter.is-fast .meter-bar > div { background: var(--cyan); }
-.meter.is-warn .meter-n { color: var(--amber); }
+.meter.is-warn .meter-n { color: var(--warn); }
+.meter.is-ok { border-top-color: var(--mint); }
+.meter.is-ok .meter-n { color: var(--mint); }
 
 /* ── terminal ── */
 .term { border-radius: 12px; background: #03060b; border: 1px solid var(--line-2); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
@@ -177,6 +190,11 @@
 .term-p { color: var(--mint); }
 .term-o { color: var(--text-2); padding-left: 14px; white-space: normal; }
 .term-warn { color: var(--amber); }
+/* "not yet: do X first" hints are neutral (never amber, which means disk); costs are rose; waiting is plain. */
+.term-hint { color: var(--warn); }
+.term-hint::before { content: '→ '; color: var(--text-3); }
+.term-cost { color: var(--rose); }
+.term-wait { color: var(--text); }
 .term-dim { color: var(--text-3); }
 .term-caret { display: inline-block; width: 7px; height: 13px; background: var(--mint); vertical-align: -2px; animation: blink 1.05s steps(2) infinite; }
 

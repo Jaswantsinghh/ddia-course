@@ -4,7 +4,7 @@ import LogStage from '../stage/LogStage'
 // Original explanations; concepts follow DDIA (2nd ed.) Chapter 4, "Storage and Retrieval".
 // Step kinds: info · do (act on the live sim, goal unlocks Continue) · choice · done
 
-const set = (k, v) => ({ label: `db_set ${k} ${v}`, run: (db) => db.dbSet(k, v) })
+const set = (k, v, once = false) => ({ label: `db_set ${k} ${v}`, run: (db) => db.dbSet(k, v), once })
 const getK = (k) => ({ label: `db_get ${k}`, run: (db) => db.dbGet(k) })
 
 export const simplestDb = {
@@ -31,7 +31,7 @@ export const simplestDb = {
       title: 'Write three records',
       body: `Our entire database is one file. A write, \`db_set key value\`, does exactly one thing: it adds the line \`key,value\` to the **end** of the file.\n\nStore three users' home cities.`,
       stage: { terminal: true, meters: true },
-      actions: [set(42, 'Lisbon'), set(7, 'Kyoto'), set(13, 'Oslo')],
+      actions: [set(42, 'Lisbon', true), set(7, 'Kyoto', true), set(13, 'Oslo', true)],
       goal: (s) => s.records.length >= 3,
       goalText: 'Write all three records',
     },
@@ -50,8 +50,8 @@ export const simplestDb = {
       stage: { terminal: true, meters: true },
       options: [
         { t: 'The Lisbon line is overwritten in place', why: 'Our db_set never touches existing lines. It can only add to the end.' },
-        { t: 'A new line "42,Lima" is appended. Lisbon stays in the file', ok: true },
         { t: 'The write is rejected because key 42 already exists', why: 'Nothing checks for existing keys. Checking would mean reading the file, and a write never reads.' },
+        { t: '"42,Lima" is appended; Lisbon stays', ok: true },
       ],
       explain: `Right. The old version is never erased, so key 42 will now exist **twice**. That means reads need a rule: *the last occurrence wins.*`,
     },
@@ -61,7 +61,7 @@ export const simplestDb = {
       title: 'Run the update',
       body: `Make the move official. Watch where the new record lands, and notice that \`@offset\` (its byte position in the file) only ever grows.`,
       stage: { terminal: true, meters: true },
-      actions: [set(42, 'Lima')],
+      actions: [set(42, 'Lima', true)],
       goal: (s) => s.records.filter((r) => r.key === '42').length >= 2,
       goalText: 'Append 42,Lima',
     },
@@ -125,7 +125,7 @@ export const simplestDb = {
       kind: 'do',
       eyebrow: 'Indexes',
       title: 'Feel the difference',
-      body: `Play freely. Read a few keys, pour in more data, then write a new record. Two things to notice:\n\n**Reads** now touch one record, however big the file gets.\n**Writes**: keep an eye on the *last write cost* meter and the RAM panel when you add a record.`,
+      body: `Play freely. Read a few keys, pour in more data, then write a new record. Two things to notice:\n\n**Reads** now touch one record, however big the file gets.\n**Writes**: when you add a record, keep an eye on the *last write cost* meter and the size line at the bottom of the RAM panel.`,
       stage: { ram: true, terminal: true, meters: true },
       actions: [getK(7), getK(13), set(99, 'Accra'), getK(99), { label: 'load 2,000 more', run: (db) => db.bulk(2000), accent: 'amber' }, getK(42)],
       goal: (s) => s.lastWrite?.ops === 2,
@@ -138,9 +138,9 @@ export const simplestDb = {
       body: `Reads got thousands of times faster. Was that free? What changed when you wrote a record?`,
       stage: { ram: true, terminal: true, meters: true },
       options: [
+        { t: 'Writes also update the map, which uses RAM', ok: true },
         { t: 'Nothing. Indexes are a pure win', why: 'Look at the "last write cost" meter and the RAM panel. Something grew.' },
-        { t: 'Every write now also updates the map, and the map uses memory', ok: true },
-        { t: 'Reads can now return out-of-date values', why: "The map always points at the newest offset, because every write updates it. Reads stay correct." },
+        { t: 'Reads can now return out-of-date values for keys that changed', why: "The map always points at the newest offset, because every write updates it. Reads stay correct." },
       ],
       explain: `This is the trade-off at the heart of storage: **indexes speed up reads, but slow down writes and cost space.** That's why databases don't index every column automatically. You decide, based on how your app actually queries.`,
     },
@@ -148,7 +148,7 @@ export const simplestDb = {
       kind: 'do',
       eyebrow: 'Durability',
       title: 'Pull the plug',
-      body: `The file lives on disk. The map lives in **RAM**, and RAM forgets everything when the power goes.\n\nReboot the server and watch what survives, and what it costs to recover.`,
+      body: `The file lives on disk. The map lives in **RAM**, and RAM forgets everything when the power goes.\n\nReboot the server and watch what survives. The bottom of the RAM panel counts what it costs to recover.`,
       stage: { ram: true, terminal: true, meters: true },
       actions: [{ label: 'reboot', run: (db) => db.restart(), once: true, accent: 'rose' }],
       goal: (s) => s.restarts > 0 && s.ram === 'ok',

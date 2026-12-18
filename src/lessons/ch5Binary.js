@@ -37,9 +37,9 @@ export const binaryEncoding = {
       kind: 'do',
       eyebrow: 'The compact way',
       title: 'Encode it with field tags',
-      stage: { focus: 'bytes' },
+      stage: { focus: 'bytes', hex: true },
       enter: (db) => { if (!db.json) db.seed() },
-      body: `Now a **binary encoding** like the one **Protocol Buffers** (Protobuf, a format from Google) uses. Instead of writing \`"weightGrams"\`, it writes the field's **tag number**. Both sides know from the schema that tag 2 means weightGrams.\n\nEach field becomes a short group: a **key** byte (tag + kind of value), then for text a **length**, then the **value**. A list writes the tag once per item. Compare the two sizes in the meters.\n\nNon-text bytes are shown in **hexadecimal** (base 16, two digits from 00 to ff). So the key byte \`10\` isn't tag 10: read its label, "tag 2 · number".`,
+      body: `Now a **binary encoding** like the one **Protocol Buffers** (a format from Google) uses. Instead of writing \`"weightGrams"\`, it writes the field's **tag number**: both sides know from the schema that tag 2 means weightGrams.\n\nEach field becomes a key byte (the tag), then for text a length, then the value. Compare the two sizes in the meters.`,
       actions: [
         { label: 'encode with field tags', run: (db) => db.encode('bin'), once: true, accent: 'amber' },
       ],
@@ -52,7 +52,7 @@ export const binaryEncoding = {
       title: 'Varints',
       enter: (db) => { if (!db.bin) db.seed() },
       stage: { bits: true, focus: 'bytes' },
-      body: `The weight 2,300 took only **2 bytes**. Numbers are stored as **varints** (variable-length integers): each byte carries 7 bits of the number, and its first bit says whether another byte follows. 7 bits hold numbers up to 127; anything bigger needs another byte. The lowest 7 bits come first.\n\nTry a few weights and watch the weight's group and its bits (the first bit of each byte is bold).`,
+      body: `The weight 2,300 took only **2 bytes**. Numbers are stored as **varints** (variable-length integers): each byte carries 7 bits of the number, and its first bit says whether another byte follows. 7 bits hold numbers up to 127; anything bigger needs another byte. The lowest 7 bits come first.\n\nTry a few weights and watch the weight's group and its bits under the bytes.`,
       actions: [
         { label: 'weightGrams = 90', run: (db) => db.setWeight(90) },
         { label: 'weightGrams = 2,300', run: (db) => db.setWeight(2300) },
@@ -67,7 +67,7 @@ export const binaryEncoding = {
       title: 'Rename a field',
       stage: { focus: 'schema' },
       enter: (db) => { if (!db.bin) db.seed() },
-      body: `The team decides \`weightGrams\` should be called \`massGrams\`. Rename it in the schema and re-encode.\n\nIn JSON that's painful: every record written before the rename still says \`weightGrams\`, so new code looking for \`massGrams\` won't find it in old data. What happens to the binary bytes?`,
+      body: `The team decides \`weightGrams\` should be called \`massGrams\`. Rename it in the schema and re-encode.\n\nThe disk also holds records written before the rename. Watch what that means for JSON, and for the binary bytes.`,
       actions: [
         { label: 'rename weightGrams → massGrams', run: (db) => db.rename(), once: true },
       ],
@@ -80,7 +80,7 @@ export const binaryEncoding = {
       title: 'The tag is the field',
       stage: { focus: 'bytes' },
       enter: (db) => { if (!db.renamed) db.seed('renamed') },
-      body: `The binary bytes didn't change at all. The name only lives in the schema, so renaming is free: old records still say "tag 2", and tag 2 is still the weight.\n\nThe flip side: **the tag number is the field's real identity**. You can add new fields with new tags (old code skips tags it doesn't know, which is forward compatibility). But a tag must never change its meaning.`,
+      body: `The binary bytes didn't change at all. The name only lives in the schema, so renaming is free: old records still say "tag 2", and tag 2 is still the weight. JSON's old records still say \`weightGrams\`, so new code looking for \`massGrams\` doesn't find it.\n\nThe flip side: **the tag number is the field's real identity**. You can add new fields with new tags (old code skips tags it doesn't know, which is forward compatibility). But a tag must never change its meaning.`,
     },
     {
       kind: 'do',
@@ -88,13 +88,13 @@ export const binaryEncoding = {
       title: 'Reuse a tag number',
       enter: (db) => { if (!db.renamed) db.seed('renamed') },
       stage: { view: 'reuse', focus: 'schema' },
-      body: `A year later, nobody needs the weight any more, and the team wants a new field for the insured value in pence. Someone deletes \`massGrams\` and gives its tag, 2, to \`insuredPence\`.\n\nThe disk still holds records written last year. Change the schema, then decode one of those old records with it.`,
+      body: `A year later, nobody needs the weight any more, and the team wants a new field for the insured value in pence. Someone deletes \`massGrams\` and gives its tag, 2, to \`insuredPence\`.\n\nThe disk still holds three records written last year. Change the schema, then decode those old records with it.`,
       actions: [
         { label: 'delete massGrams, add insuredPence as tag 2', run: (db) => db.reuseTag(), once: true },
-        { label: 'decode an old record with the new schema', run: (db) => db.decodeOld(), accent: 'rose' },
+        { label: 'decode last year\'s records with the new schema', run: (db) => db.decodeOld() },
       ],
       goal: (s) => !!s.decodedOld,
-      goalText: 'Decode an old record with the changed schema',
+      goalText: 'Decode the old records with the changed schema',
     },
     {
       kind: 'choice',
@@ -113,6 +113,9 @@ export const binaryEncoding = {
     {
       kind: 'done',
       title: 'You counted every byte of a record.',
+      // the done frame shows the fixed schema: tag 2 reserved, insuredPence on a fresh tag 4
+      stage: { view: 'reuse', focus: 'schema' },
+      enter: (db) => db.seed('resolved'),
       body: `With field tags, the same parcel took well under half the bytes of JSON. Tags make the bytes small and renames free, as long as a tag never changes meaning. Next: a format with no tags in the bytes at all.`,
       recap: [
         'Encoding turns objects into bytes; decoding turns them back',

@@ -18,7 +18,7 @@ export const eventSourcing = {
       kind: 'info',
       eyebrow: 'A different idea',
       title: 'Keep the history, not just the latest state',
-      body: `Most databases store **what is true now**: bike 3 is at dock B. When it moves, the old value is overwritten.\n\nThis bike-share scheme does it differently. It stores **what happened**, as a list of **events**: short records of something that took place, like "bike 3 rented by teo". Events only ever get **appended** (added to the end); none are edited or removed.\n\nOn the left is the **event log**. Its first events (dimmed) set up the bikes and record one ride from yesterday. On the right is a **view**: the current picture, worked out from the log.`,
+      body: `Most databases store **what is true now**: bike 3 is at dock B. When it moves, the old value is overwritten.\n\nThis bike-share scheme does it differently. It stores **what happened**, as a list of **events**: short records of something that took place, like "bike 3 rented by rin". Events only ever get **appended** (added to the end); none are edited or removed.\n\nOn the left is the **event log**. Its first events (dimmed) set up the bikes and record one ride from yesterday. On the right is a **view**: the current picture, worked out from the log.`,
       enter: (db) => db.reset(),
     },
     {
@@ -89,7 +89,8 @@ export const eventSourcing = {
         { label: 'mai rents bike 2', run: (db) => db.rent(2, 'mai'), once: true },
         { label: 'teo rents bike 2', run: (db) => db.rent(2, 'teo') },
       ],
-      goal: (s) => s.rejected >= 1 && s.log.some((e) => e.type === 'rented' && e.rider === 'mai'),
+      // either order works: whoever rents bike 2 first is accepted, the other is refused
+      goal: (s) => s.rejected >= 1 && s.log.some((e) => e.type === 'rented' && e.bike === 2 && !e.seed),
       goalText: 'Get one command accepted and one refused',
     },
     {

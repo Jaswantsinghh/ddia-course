@@ -23,7 +23,7 @@ export const declarative = {
     },
     {
       kind: 'do',
-      eyebrow: 'Race',
+      eyebrow: 'Compare',
       title: 'Run both',
       body: `Run your loop and the query on today's 10,000 orders. Blocks turn cyan as they're read.`,
       actions: [
@@ -67,8 +67,8 @@ export const declarative = {
       body: `Next year's database version learns to read a table using all 8 cores at once. Without changing any code, whose search gets faster?`,
       options: [
         { t: 'Both: faster software speeds everything up', why: 'The loop asked for one row at a time, in order. The database must respect that, so it can\'t split the loop\'s work across cores.' },
-        { t: 'The query\'s', ok: true },
         { t: 'The loop\'s, since it\'s simpler', why: 'Simpler to read, but it fixes the method in place. The database can\'t reorganise work the code has already spelled out.' },
+        { t: 'Only the query\'s', ok: true },
       ],
       explain: `The query never said "one row at a time", so the database is free to split the table into 8 parts and read them at once. **Saying what, not how** is what leaves room for improvement.`,
     },
@@ -87,12 +87,12 @@ export const declarative = {
     {
       kind: 'choice',
       eyebrow: 'Read the grid',
-      title: 'What do the dots mean?',
+      title: 'What do the dashes mean?',
       stage: { view: 'frame' },
       enter: (db) => { if (!db.pivoted) db.pivot() },
-      body: `11 of the 20 cells are dots. What should a recommendation model make of them?`,
+      body: `11 of the 20 cells hold a dash. What should a recommendation model make of them?`,
       options: [
-        { t: 'Those people gave those films zero stars', why: 'A zero would be a real rating. The dot means there\'s no rating at all, which is a very different thing.' },
+        { t: 'Those people gave those films zero stars', why: 'A zero would be a real rating. The dash means there\'s no rating at all, which is a very different thing.' },
         { t: 'Nothing is known: they haven\'t rated those films', ok: true },
         { t: 'Those cells are errors and the rows should be dropped', why: 'They\'re expected. Each person rates only a few films, so most cells are empty.' },
       ],

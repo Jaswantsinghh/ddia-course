@@ -1,24 +1,30 @@
 // Stage for lesson 2.1: a follow graph laid out as a grid of people. Each card is that person's
 // stored home timeline (or a dashed outline when nothing is stored). Dots fly along the work being
 // done: amber for writes (posts, copies), cyan for reads (lookups when a timeline is opened).
-import { useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { motion } from 'framer-motion'
 import { useTimeline, NAMES, STAR, STAR_FOLLOWERS, FOLLOWS, followersOf } from '../sim/ch2Timeline'
 import { Terminal } from './LogStage'
 import './Stage.css'
 import './Ch2Stage.css'
 
-const COLS = [29, 49.5, 70, 90.5]
-const ROWS = [38, 62, 86]
-const POS = {
-  db: { x: 9, y: 55 },
-  [STAR]: { x: 59.75, y: 13 },
-  ...Object.fromEntries(NAMES.map((n, i) => [n, { x: COLS[i % 4], y: ROWS[Math.floor(i / 4)] }])),
-}
+// Two layouts in % of the network panel: wide (posts table on the left, 4 columns of people) and
+// narrow phones (3 columns of 4 rows, so names and counts stay readable).
+const layout = (cols, rows, db, star) => ({
+  db, [STAR]: star,
+  ...Object.fromEntries(NAMES.map((n, i) => [n, { x: cols[i % cols.length], y: rows[Math.floor(i / cols.length)] }])),
+})
+const WIDE = layout([31.75, 50.75, 69.75, 88.75], [33, 60, 86.5], { x: 11, y: 58 }, { x: 60.25, y: 9.5 })
+const NARROW = layout([39, 63, 87], [27, 48, 69, 90], { x: 13.5, y: 58 }, { x: 50, y: 7 })
+const mq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-width: 900px)') : null
+const subscribe = (fn) => { mq?.addEventListener?.('change', fn); return () => mq?.removeEventListener?.('change', fn) }
+const useNarrow = () => useSyncExternalStore(subscribe, () => !!mq?.matches, () => false)
+const usePos = () => (useNarrow() ? NARROW : WIDE)
 const MODE_LABEL = { pull: 'build on read', push: 'copy on post', hybrid: 'copy on post, celebrities merged on read' }
 const fmt = (n) => n.toLocaleString('en-US')
 
 function Flight({ f }) {
+  const POS = usePos()
   const a = POS[f.from], b = POS[f.to]
   const self = f.from === f.to
   return (
@@ -34,21 +40,24 @@ function Person({ name }) {
   const box = useTimeline((s) => s.boxes[name])
   const posts = useTimeline((s) => s.posts)
   const last = useTimeline((s) => s.lastLoad)
+  const read = useTimeline((s) => s.reading.includes(name))
   const byId = Object.fromEntries(posts.map((p) => [p.id, p]))
-  const p = POS[name]
+  const p = usePos()[name]
   const stored = mode !== 'pull'
   const open = last?.user === name
+  const nf = followersOf(name).length
   return (
-    <button className={`c2-person ${stored ? 'is-stored' : ''} ${open ? 'is-open' : ''} ${FOLLOWS[name].length > 6 ? 'is-heavy' : ''}`}
+    <button className={`c2-person ${stored ? 'is-stored' : ''} ${open ? 'is-open' : ''} ${read && !open ? 'is-read' : ''} ${FOLLOWS[name].length > 6 ? 'is-heavy' : ''}`}
       style={{ left: `${p.x}%`, top: `${p.y}%` }}
       onClick={() => useTimeline.getState().load(name)} title={`Open ${name}'s home timeline`}>
       <span className="c2-person-h">
         <b>{name}</b>
-        <small className="mono">follows {FOLLOWS[name].length + 1} · {followersOf(name).length} followers</small>
+        <small className="mono">follows {FOLLOWS[name].length + 1}</small>
+        <small className="mono">{nf} follower{nf === 1 ? '' : 's'}</small>
       </span>
       {stored && (
         <span className="c2-box">
-          {box.length === 0 && <em className="mono">timeline empty</em>}
+          {box.length === 0 && <em className="mono">empty</em>}
           {box.slice(0, 6).map((id) => (
             <motion.span key={id} className={`c2-post mono ${byId[id]?.author === STAR ? 'is-star' : ''}`} initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
               {(byId[id]?.author || '?')[0]}
@@ -60,7 +69,24 @@ function Person({ name }) {
   )
 }
 
-function Network() {
+// Fan-out drawn: one amber hairline from the pinned author to each follower's stored timeline.
+function FanLines({ who }) {
+  const POS = usePos()
+  const copies = useTimeline((s) => s.copiesBy[who])
+  if (!who || !(copies > 0)) return null
+  const a = POS[who]
+  return (
+    <svg className="c2-fan" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+      {followersOf(who).map((f, i) => (
+        <motion.line key={f} x1={a.x} y1={a.y} x2={POS[f].x} y2={POS[f].y}
+          initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ delay: i * 0.06, duration: 0.4 }} />
+      ))}
+    </svg>
+  )
+}
+
+function Network({ pin }) {
+  const POS = usePos()
   const mode = useTimeline((s) => s.mode)
   const flights = useTimeline((s) => s.flights)
   const posts = useTimeline((s) => s.posts)
@@ -72,6 +98,10 @@ function Network() {
         <span className="panel-t">Who sees whose posts</span>
         <span className="panel-sub">click anyone to open their home timeline</span>
         <span className="c2-note">{MODE_LABEL[mode]}</span>
+        <span className="c2-legend mono" aria-label="Legend">
+          <span><i className="c2-dot-k c2-dot-write" />write</span>
+          <span><i className="c2-dot-k c2-dot-read" />read</span>
+        </span>
       </div>
       <div className="c2-net-body">
         <div className="c2-db" style={{ left: `${POS.db.x}%`, top: `${POS.db.y}%` }}>
@@ -87,6 +117,7 @@ function Network() {
           {mode === 'hybrid' && (
             <div className="c2-shelf">
               <div className="c2-db-h">Celebrity shelf</div>
+              <div className="c2-shelf-sub">read from the posts table</div>
               <div className="c2-db-rows mono">
                 {shelf.length === 0 ? <span className="c2-dim">empty</span> : shelf.slice(0, 3).map((id) => <span key={id}><b>#{id}</b> nova</span>)}
               </div>
@@ -103,12 +134,9 @@ function Network() {
             </span>
           )}
         </div>
+        <FanLines who={pin} />
         {NAMES.map((n) => <Person key={n} name={n} />)}
         {flights.map((f) => <Flight key={f.key} f={f} />)}
-        <div className="c2-legend mono">
-          <span><i className="c2-dot-k c2-dot-write" />write</span>
-          <span><i className="c2-dot-k c2-dot-read" />read</span>
-        </div>
       </div>
     </div>
   )
@@ -124,7 +152,7 @@ function Opened() {
       <div className="c2-opened-b">
         {!last && (
           <div className="c2-opened-empty">
-            <span><code>$ open ana</code>, or click any card: you'll see how many reads it takes.</span>
+            <span>Click any person to open their home timeline here, and see how many reads it takes.</span>
           </div>
         )}
         {last && (
@@ -184,7 +212,7 @@ export default function Ch2TimelineStage({ show = {} }) {
   return (
     <div className="stage c2-root">
       <div className="stage-top c2-tl-top">
-        <Network />
+        <Network pin={show.pin} />
         <Opened />
       </div>
       <div className="stage-bottom">

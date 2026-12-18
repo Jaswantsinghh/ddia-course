@@ -19,6 +19,9 @@
 .c5-slot.is-missing b { color: var(--rose); }
 .c5-calls > .c5-slot { display: block; }
 .c5-slot-h { font-size: 10.5px; color: var(--text-3); margin-bottom: 2px; }
+/* shell tones used only by chapter 5: "not yet: do X first" hints are neutral (--warn, never
+   amber, which means disk); a real loss is rose. Success meters are mint. */
+.c5-root .meter.is-wait { border-top-color: var(--line-3); }
 /* focus: the panel the current step is about is brighter; the rest step back */
 .c5-root.has-focus .panel .panel-t { color: var(--text-2); }
 .c5-root.has-focus .panel.is-focus { border-color: var(--line-3); }
@@ -38,18 +41,35 @@
 .c5-srv.is-write { border-color: var(--amber-dim); }
 .c5-srv.is-write .c5-srv-s { color: var(--amber); }
 .c5-srv.is-restarting { opacity: .45; border-style: dashed; }
+.c5-srv.is-rolled { border-style: dashed; border-color: var(--line-3); }
+.c5-srv-h small { margin-left: auto; margin-right: 8px; font-size: 10.5px; color: var(--text-2); }
+.c5-delta { color: var(--text); font-weight: 500; text-decoration: underline; text-decoration-color: var(--line-3); text-underline-offset: 3px; }
 
-.c5-fields { flex: 1; display: flex; flex-direction: column; gap: 5px; padding: 12px; font-size: 12px; }
+.c5-fields { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 5px; padding: 12px; font-size: 12px; overflow: hidden; }
+.c5-obj { display: flex; flex-direction: column; gap: 4px; }
+.c5-obj + .c5-obj { margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--line-2); }
+.c5-obj-h { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--text-2); }
+.c5-obj-h b { font-weight: 500; color: var(--text); }
+.c5-obj.is-older .c5-field { padding-top: 4px; padding-bottom: 4px; font-size: 11px; }
 .c5-field { display: grid; grid-template-columns: 100px 1fr auto; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 6px; background: var(--cell); border: 1px solid transparent; color: var(--text-3); }
 .c5-field b { color: var(--text); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .c5-field small { font-size: 10px; color: var(--text-3); }
 .c5-field.is-changed { border-color: var(--amber-dim); }
 .c5-field.is-changed b, .c5-field.is-changed small { color: var(--amber); }
 .c5-field.is-default { border: 1px dashed var(--line-3); }
-.c5-unknown { margin-top: 4px; padding: 8px 10px; border-radius: 6px; border: 1px dashed var(--rose); font-size: 11px; color: var(--text-2); }
-.c5-unknown b { color: var(--rose); font-weight: 500; }
+.c5-field.is-new { border-left: 2px solid var(--text-2); }
+.c5-field.is-new small { color: var(--text-2); }
+/* a field the reader didn't understand: neutral on a plain read, rose only when it is being lost */
+.c5-unknown { margin-top: 2px; padding: 7px 10px; border-radius: 6px; border: 1px dashed var(--line-3); font-size: 11px; color: var(--text-2); }
+.c5-unknown b { color: var(--text); font-weight: 500; }
+.c5-unknown.is-losing { border-color: var(--rose); }
+.c5-unknown.is-losing b { color: var(--rose); }
 .c5-unknown.is-kept { border-color: var(--mint); }
-.c5-unknown.is-kept b { color: var(--mint); }
+.c5-unknown.is-kept b { display: block; margin-top: 2px; color: var(--mint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c5-encstrip { display: flex; align-items: center; gap: 10px; margin-top: 2px; font-size: 10.5px; color: var(--text-2); }
+.c5-encstrip div { display: flex; gap: 3px; }
+.c5-encstrip i { display: block; width: 10px; height: 14px; border-radius: 3px; background: var(--cell); border: 1px solid var(--line-3); }
+.c5-encstrip i.is-now { border-color: var(--amber); }
 
 .c5-recs { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px; }
 .c5-rec { display: flex; flex-direction: column; gap: 3px; padding: 10px; border-radius: 6px; background: var(--cell); border: 1px solid transparent; font-size: 11.5px; transition: border-color .2s, box-shadow .2s; }
@@ -58,8 +78,7 @@
 .c5-rf.is-note b { color: var(--text); }
 .c5-rf.is-lost { color: var(--rose); }
 .c5-rf.is-lost b { color: var(--rose); font-style: italic; }
-.c5-rf.is-unseen { row-gap: 2px; outline: 1px dashed var(--amber); outline-offset: 2px; border-radius: 4px; }
-.c5-rf.is-unseen small { grid-column: 2; font-size: 10px; color: var(--amber); }
+.c5-rf.is-survived small { grid-column: 2; font-size: 10.5px; color: var(--mint); }
 .c5-rec.is-read { border-color: var(--cyan); box-shadow: var(--glow-cyan); }
 .c5-rec.is-write { border-color: var(--amber); box-shadow: var(--glow-amber); }
 
@@ -80,40 +99,72 @@
 .c5-sf.is-wrong { border-color: var(--rose); background: var(--rose-wash); }
 .c5-sf.is-wrong > span:last-child { color: var(--rose); }
 .c5-sf.is-guess > span:nth-child(2) { color: var(--rose); }
+.c5-sf.is-reserved { border: 1px dashed var(--line-3); background: transparent; }
+.c5-sf.is-reserved > span { color: var(--text-3); }
+/* decoded rows: the value column may wrap so the payoff line is never cut */
+.c5-sf-dec { grid-template-columns: 0 96px minmax(0, 1fr); column-gap: 12px; }
+.c5-sf-dec > span:first-child { margin-right: -12px; }
+.c5-sf-dec > span:last-child { white-space: normal; overflow: visible; }
+.c5-sf-dec small { display: block; font-size: 10.5px; line-height: 1.35; margin-top: 2px; }
+.c5-sf.is-fine { border: 1px dashed var(--line-3); background: transparent; }
+.c5-sf.is-fine small { color: var(--text-2); }
 .c5-decoded { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line-2); }
 .c5-decoded-h { font-size: 10.5px; color: var(--text-3); margin-bottom: 2px; }
 
-.c5-bytes-b { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 24px; padding: 16px; overflow: hidden; }
+.c5-bytes-b { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 20px; padding: 16px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-3) transparent; }
+/* after the rename two JSON records are compared: smaller cells keep the binary row in view */
+.c5-enc.is-compact .c5-cells, .c5-enc.is-compact .c5-tok { gap: 2px; }
+.c5-enc.is-compact .c5-cell { min-width: 15px; height: 21px; padding: 0 2px; border-radius: 4px; font-size: 11px; }
+.c5-enc.is-compact .c5-cell.is-name { border-bottom-width: 1px; }
 .c5-enc { display: flex; flex-direction: column; gap: 8px; }
 .c5-enc-h { display: flex; align-items: baseline; gap: 12px; }
 .c5-enc-h b { font-size: 13px; font-weight: 600; }
 .c5-enc-h span { font-size: 11px; color: var(--text-3); }
 .c5-cells { display: flex; flex-wrap: wrap; gap: 4px; }
 .c5-cell { display: inline-grid; place-items: center; min-width: 25px; height: 32px; padding: 0 4px; border-radius: 6px; background: var(--cell); border: 1px solid transparent; font-style: normal; font-size: 13px; color: var(--text-2); }
-.c5-cell.is-name { color: var(--text-3); border-bottom-color: var(--rose); }
+.c5-cell.is-name { color: var(--text-2); background: var(--rose-wash); border-bottom: 2px solid var(--rose); }
+.c5-tok { display: inline-flex; gap: 4px; }
+.c5-tok.is-missing { outline: 1px solid var(--rose); outline-offset: 2px; border-radius: 6px; }
+.c5-oldrow { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 1px dashed var(--line-2); }
+.c5-oldrow .c5-cells { opacity: .75; }
+.c5-miss { font-size: 11.5px; color: var(--text-2); }
+.c5-miss b { color: var(--rose); font-weight: 500; }
+.c5-same { padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line-3); color: var(--text) !important; transition: border-color .3s; }
+.c5-same.is-flash { border-color: var(--mint); color: var(--mint) !important; }
+.c5-item.is-flash .c5-group.is-key .c5-cell { border-color: var(--mint); }
+.c5-callout { position: relative; align-self: flex-start; max-width: 460px; margin-top: 2px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line-3); font-size: 11.5px; line-height: 1.5; color: var(--text-2); }
+.c5-callout b { color: var(--text); font-weight: 600; }
+.c5-callout::before { content: ''; position: absolute; left: 14px; top: -5px; width: 8px; height: 8px; background: var(--ink-2); border-left: 1px solid var(--line-3); border-top: 1px solid var(--line-3); transform: rotate(45deg); }
 .c5-cell.is-value { color: var(--text); }
 .c5-cell.is-punct { color: var(--text-3); }
 .c5-cell.is-now { border-color: var(--amber); box-shadow: var(--glow-amber); }
 
 .c5-groups { display: flex; flex-wrap: wrap; gap: 14px 12px; align-items: flex-start; }
-.c5-item { display: flex; flex-wrap: nowrap; gap: 4px; break-inside: avoid; padding: 0 2px 2px; border-radius: 6px; }
+.c5-item { display: flex; flex-wrap: nowrap; gap: 4px 8px; break-inside: avoid; padding: 0 2px 2px; border-radius: 6px; }
 .c5-item.is-reused { outline: 1px dashed var(--rose); outline-offset: 3px; }
 .c5-item.is-reused .c5-group.is-key small { color: var(--rose); }
-.c5-group { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; border-top: 2px solid var(--line-2); }
-.c5-group small { font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
-.c5-gbytes { display: flex; gap: 4px; }
-.c5-group.is-key { border-top-color: var(--text-3); }
+/* a group is its bytes plus a short two-line label; the marker line spans only the bytes, so a
+   byte keeps its width whatever its label says */
+.c5-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.c5-group small { font-size: 10.5px; line-height: 1.3; color: var(--text-3); white-space: nowrap; }
+.c5-gbytes { display: flex; gap: 4px; align-self: flex-start; padding-top: 4px; border-top: 2px solid var(--line-2); }
+.c5-group.is-key .c5-gbytes { border-top-color: var(--text-3); }
 .c5-group.is-key .c5-cell { color: var(--text); }
 .c5-group.is-key small { color: var(--text-2); }
 .c5-group.is-value .c5-cell { color: var(--text); }
-.c5-group.is-varint { border-top-color: var(--cyan); }
-.c5-group.is-varint .c5-cell { border-color: var(--cyan-dim); }
-.c5-group.is-varint small { color: var(--cyan); }
+.c5-group.is-varint .c5-gbytes { border-top-color: var(--text); }
+.c5-group.is-varint .c5-cell { border-color: var(--line-3); }
+.c5-group.is-varint small { color: var(--text); }
 .c5-varint { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--line-2); }
 .c5-bits em { font-style: normal; font-size: 10.5px; color: var(--text-3); letter-spacing: 0; margin-left: 6px; }
 .c5-sum { font-size: 12px; color: var(--text); }
-.c5-bits { display: flex; gap: 8px; font-size: 11.5px; color: var(--text-3); letter-spacing: .04em; }
-.c5-bits b { color: var(--cyan); font-weight: 700; }
+.c5-bits { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--text-2); letter-spacing: .04em; }
+.c5-bits span { display: inline-flex; align-items: baseline; gap: 2px; }
+.c5-bits i { font-style: normal; font-size: 10.5px; color: var(--text-3); letter-spacing: 0; margin-right: 6px; }
+.c5-bits b { color: var(--text); font-weight: 700; }
+.c5-vh { font-size: 11.5px; color: var(--text-2); }
+.c5-vh b { color: var(--text); font-weight: 600; }
+.c5-legend { font-size: 10.5px; color: var(--text-3); }
 
 /* ═════════════ 5.3 writer's and reader's schema ═════════════ */
 .c5-sch-top { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "w r" "b r"; }
@@ -121,7 +172,9 @@
 .c5-sch-top .c5-av { grid-area: b; }
 .c5-sch-top .c5-rd { grid-area: r; }
 .c5-groups-col { padding: 16px; }
-.c5-wr .c5-schema-b { padding-bottom: 12px; }
+.c5-wr .c5-schema-b { padding-bottom: 10px; gap: 3px; }
+.c5-wr .c5-sf { padding-top: 5px; padding-bottom: 5px; }
+.c5-av > .c5-groups { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-3) transparent; align-content: flex-start; }
 .c5-av { transition: border-color .2s, box-shadow .2s; }
 .c5-av.is-reading { border-color: var(--cyan); box-shadow: var(--glow-cyan); }
 .c5-from { font-size: 10.5px; }
@@ -131,9 +184,37 @@
 .c5-verdict.is-ok { border-color: var(--mint); color: var(--mint); }
 .c5-verdict.is-bad { border-color: var(--rose); color: var(--rose); }
 .c5-where { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.c5-wcard { display: flex; flex-direction: column; }
+.c5-wcard { display: flex; flex-direction: column; min-height: 0; transition: border-color .2s; }
+.c5-wcard.is-on { border-color: var(--line-3); }
 .c5-wcard p { margin: 0; padding: 4px 16px 0; font-size: 13px; line-height: 1.6; color: var(--text-2); }
-.c5-wcard code { margin: auto 16px 16px; padding: 10px 12px; border-radius: 6px; background: var(--cell); font-size: 11px; color: var(--text); }
+.c5-wcard p b { color: var(--text); font-weight: 500; }
+.c5-wviz { display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding: 12px 16px 16px; font-size: 11.5px; }
+.c5-wrow { padding: 8px 10px; border-radius: 6px; background: var(--cell); color: var(--text-2); }
+.c5-wrow.is-schema { color: var(--text); border: 1px solid var(--line-3); }
+.c5-wver { display: inline-block; padding: 0 5px; margin-right: 4px; border-radius: 4px; border: 1px solid var(--cyan-dim); color: var(--cyan); }
+.c5-wlink { align-self: center; padding: 2px 0 2px 12px; border-left: 1px solid var(--cyan); font-size: 10.5px; color: var(--cyan); }
+.c5-wstack { display: flex; flex-direction: column; gap: 2px; padding: 0 10px; }
+.c5-wstack i { display: block; height: 4px; border-radius: 2px; background: var(--line-2); }
+/* 5.3 the guess: bytes relabelled in rose as the guess reads them, a cursor, and the overrun */
+.c5-group.is-guessed small { color: var(--rose); }
+.c5-group.is-guessed .c5-gbytes { border-top-color: var(--rose); }
+.c5-group.is-overrun { flex: 1 1 100%; max-width: 100%; }
+.c5-group.is-overrun .c5-gbytes { flex-wrap: wrap; align-self: stretch; }
+.c5-guess { padding: 12px 16px; gap: 10px 12px; }
+.c5-guess .c5-cell { height: 24px; min-width: 21px; font-size: 12px; }
+.c5-guess .c5-overrun { height: 24px; }
+.c5-cell.is-unread { opacity: .4; }
+.c5-cell.is-scan { border-color: var(--cyan); box-shadow: var(--glow-cyan); }
+.c5-overrun { flex: 1 0 auto; margin-right: -60px; height: 26px; display: flex; align-items: center; padding: 0 12px; border: 1px dashed var(--rose); border-right: 0; border-radius: 6px 0 0 6px; font-size: 11px; color: var(--rose); white-space: nowrap; }
+.c5-av { overflow: hidden; }
+/* 5.3 ledger: one line per reader tried, so the rule across readers stays on screen */
+.c5-ledger { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line-2); }
+.c5-ledger.is-focus { border-top-color: var(--line-3); }
+.c5-lrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 52px; gap: 8px; font-size: 11px; color: var(--text-2); }
+.c5-lrow > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c5-lrow b { font-weight: 500; text-align: right; }
+.c5-lrow.is-ok b { color: var(--mint); }
+.c5-lrow.is-bad b { color: var(--rose); }
 
 /* ═════════════ 5.4 dataflow ═════════════ */
 .c5-tbl { display: flex; flex-direction: column; min-height: 0; }
@@ -145,7 +226,9 @@
 .c5-trow .c5-td:last-child { border-radius: 0 6px 6px 0; border-right: 1px solid transparent; }
 .c5-td-dim { color: var(--text-3); }
 .c5-td.is-absent { color: var(--text-3); font-style: italic; }
-.c5-td.is-default { color: var(--text-2); outline: 1px dashed var(--cyan-dim); outline-offset: -3px; border-radius: 6px; }
+.c5-td.is-default { color: var(--text-2); }
+.c5-td.is-default i { font-style: normal; color: var(--text); }
+.c5-td.is-default small { margin-left: 6px; font-size: 10px; color: var(--text-3); }
 .c5-trow.is-now .c5-td { border-color: var(--cyan); }
 .c5-trow.is-now .c5-td:first-child { border-left-color: var(--cyan); box-shadow: var(--glow-cyan); }
 .c5-trow.is-now .c5-td:last-child { border-right-color: var(--cyan); }
@@ -162,8 +245,36 @@
 .c5-call small { color: var(--text-3); }
 .c5-call b, .c5-charge b { font-weight: 400; font-size: 11px; color: var(--text-3); }
 .c5-call.is-ok b { color: var(--mint); }
-.c5-call.is-timeout { border-color: var(--amber-dim); }
-.c5-call.is-timeout b { color: var(--amber); }
+/* waiting for a reply: a clock you can see, filling over the timeout; timed out is neutral, not amber */
+.c5-call { position: relative; overflow: hidden; }
+.c5-call.is-waiting::after { content: ''; position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--text-2); transform-origin: left; animation: c5-wait var(--wait, 1400ms) linear forwards; }
+.c5-call.is-timeout { border-color: var(--line-3); }
+.c5-call.is-timeout::after { content: ''; position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--line-3); }
+.c5-call.is-timeout b { color: var(--text); }
+@keyframes c5-wait { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+@media (prefers-reduced-motion: reduce) { .c5-call.is-waiting::after { animation: none; transform: scaleX(.5); } }
+.c5-charge.is-replay { border: 1px dashed var(--mint); background: transparent; }
+.c5-charge.is-replay span { color: var(--text-2); }
+.c5-charge.is-replay b { color: var(--mint); }
+.c5-root .term-wait { color: var(--text); }
+/* the checkout's point of view: wire and payments hidden while the quiz asks what it knows */
+.c5-rpc { position: relative; }
+.c5-rpc-a { grid-column: 1; grid-row: 1; }
+.c5-rpc-w { grid-column: 2; grid-row: 1; }
+.c5-rpc-b { grid-column: 3; grid-row: 1; }
+.c5-veil { grid-column: 2 / 4; grid-row: 1; z-index: 3; display: grid; place-items: center; border-radius: var(--r); background: #060a12f2; backdrop-filter: blur(4px); border: 1px dashed var(--line-3); }
+.c5-veil span { font-family: var(--f-mono); font-size: 12px; color: var(--text-2); }
+/* 5.4 done: the three journeys, fixed */
+.c5-done { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.c5-done-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.c5-dtile ul { list-style: none; margin: 0; padding: 12px 16px 18px; display: flex; flex-direction: column; gap: 12px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.c5-dtile li { display: flex; gap: 8px; }
+.c5-ok { color: var(--mint); }
+.c5-follow { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 14px 16px; }
+.c5-follow p { margin: 0; font-size: 13px; color: var(--text-2); }
+.c5-follow-a { padding: 8px 12px; border-radius: 6px; border: 1px solid var(--line-ui, var(--line-3)); color: var(--text); text-decoration: none; font-size: 12px; }
+.c5-follow-a:hover { border-color: var(--text-2); }
+.c5-follow-a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .c5-charge.is-dup { border-color: var(--rose); background: var(--rose-wash); }
 .c5-charge.is-dup b { color: var(--rose); }
 .c5-wire { position: relative; margin: 0 -1px; background: var(--ink-1); }
@@ -189,13 +300,25 @@
 .c5-msg { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 6px; background: var(--cell); border: 1px solid transparent; color: var(--text); font-size: 11.5px; }
 .c5-msg small { font-size: 10px; color: var(--text-3); }
 .c5-msg.is-waiting { border-color: var(--amber-dim); }
+.c5-q-empty { margin: 0; }
 .c5-msg.is-new { border-color: var(--cyan-dim); }
 .c5-q-empty { font-size: 11px; padding: 4px 2px; }
 
 @media (max-width: 900px) {
-  .c5-compat-top, .c5-bin-top, .c5-sch-top, .c5-where, .c5-brk, .c5-cons { grid-template-columns: 1fr; }
-  .c5-link { display: none; }
+  .c5-compat-top, .c5-bin-top, .c5-sch-top, .c5-where, .c5-brk, .c5-cons, .c5-done-tiles { grid-template-columns: 1fr; }
   .c5-sch-top { grid-template-areas: "w" "b" "r"; grid-template-rows: auto; }
-  .c5-rpc { grid-template-columns: 1fr; grid-template-rows: auto 60px auto; }
+  /* stacked flows keep their connectors, drawn vertically */
+  .c5-link { height: 28px; }
+  .c5-link::before { left: 50%; right: auto; top: 4px; bottom: 4px; border-top: 0; border-left: 1px dashed var(--line-3); }
+  .c5-link.is-on::before { border-left-color: var(--cyan); }
+  .c5-link span { left: calc(50% + 8px); right: auto; top: 7px; text-align: left; }
+  .c5-cons { grid-template-columns: 1fr; }
+  .c5-rpc { grid-template-columns: 1fr; grid-template-rows: auto 84px auto; }
+  .c5-lane.is-req, .c5-packet.is-req { top: 30%; }
+  .c5-lane.is-res, .c5-packet.is-res, .c5-lost { top: 70%; }
+  .c5-rpc-a { grid-column: 1; grid-row: 1; }
+  .c5-rpc-w { grid-column: 1; grid-row: 2; }
+  .c5-rpc-b { grid-column: 1; grid-row: 3; }
+  .c5-veil { grid-column: 1; grid-row: 2 / 4; }
 }
 .c5-rd .c5-schema-b > .c5-note:last-child { margin-top: 6px; }

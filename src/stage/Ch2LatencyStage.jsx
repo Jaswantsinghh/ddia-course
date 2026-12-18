@@ -4,6 +4,7 @@
 // is a page that waited for its slowest backend call.
 import { useLatency, stats, meanAt, SLOW, WINDOW } from '../sim/ch2Latency'
 import { Terminal } from './LogStage'
+import { useHint } from '../lesson/hint'
 import './Stage.css'
 import './Ch2Stage.css'
 
@@ -11,18 +12,20 @@ const niceMax = (m) => {
   const steps = [300, 500, 1000, 1500, 2000, 3000, 5000, 8000]
   return steps.find((x) => x >= m * 1.08) || Math.ceil(m / 1000) * 1000
 }
+const fmt = (n) => n.toLocaleString('en-US')
 
 function Rule({ ms, max, label, cls }) {
   if (ms == null) return null
   const y = Math.min(100, (ms / max) * 100)
   return (
     <div className={`c2-rule ${cls}`} style={{ bottom: `${y}%` }}>
-      <span className="mono">{label} {ms} ms</span>
+      <span className="mono">{label} {fmt(ms)} ms</span>
     </div>
   )
 }
 
-function Bars({ hidePct }) {
+function Bars({ hidePct, slo, tail }) {
+  const cmd = useHint((s) => s.cmd)
   const view = useLatency((s) => s.view)
   const reqs = useLatency((s) => s.reqs)
   const pages = useLatency((s) => s.pages)
@@ -51,14 +54,14 @@ function Bars({ hidePct }) {
         </span>
       </div>
       <div className="c2-lat-body">
-        <div className="c2-axis mono"><span>{max} ms</span><span>{max / 2}</span><span>0</span></div>
+        <div className="c2-axis mono"><span>{fmt(max)} ms</span><span>{fmt(max / 2)}</span><span>0</span></div>
         <div className="c2-plot">
           {list.length === 0 && (
             <div className="c2-plot-empty">
               <i className="c2-plot-base" />
-              <span>{view === 'pages'
-                ? <><code>$ load 100 pages</code>: each page becomes a bar; taller is slower.</>
-                : <><code>$ send 100 requests</code>: each one becomes a bar; taller is slower.</>}</span>
+              <span>{cmd && /^(send|load)/.test(cmd)
+                ? <><code>$ {cmd}</code>: each {view === 'pages' ? 'page' : 'one'} becomes a bar; taller is slower.</>
+                : <>Each {view === 'pages' ? 'page' : 'request'} becomes a bar here; taller is slower.</>}</span>
             </div>
           )}
           {list.map((r) => {
@@ -71,7 +74,7 @@ function Bars({ hidePct }) {
           })}
           {view === 'pages'
             ? <>
-                <Rule ms={SLOW} max={max} label="1 second:" cls="is-limit" />
+                {!slo && <Rule ms={SLOW} max={max} label="1 second:" cls="is-limit" />}
                 <Rule ms={st?.p50} max={max} label="median" cls="is-median" />
               </>
             : <>
@@ -79,6 +82,15 @@ function Bars({ hidePct }) {
                 {!hidePct && <Rule ms={st?.p50} max={max} label="median" cls="is-median" />}
                 {!hidePct && <Rule ms={st?.p99} max={max} label="p99" cls="is-p99" />}
               </>}
+          {slo && list.length > 0 && (
+            <>
+              <Rule ms={200} max={max} label="target: median under" cls="is-slo" />
+              <Rule ms={1000} max={max} label="target: p99 under" cls="is-slo" />
+            </>
+          )}
+          {tail && sorted && view === 'requests' && list.length >= 50 && (
+            <div className="c2-tail mono" style={{ left: `${95 * w}%`, width: `${5 * w}%` }}><span>the tail · slowest 5</span></div>
+          )}
           {sorted && view === 'requests' && list.length >= 50 && (
             <>
               <div className="c2-mark mono" style={{ left: '50%' }}>50th bar</div>
@@ -121,7 +133,16 @@ function Curve() {
   )
 }
 
+// "was … ms" under a meter when a comparison baseline exists; the arrow is rose when it got >20% worse
+function Was({ now, was }) {
+  if (was == null || now == null) return null
+  const up = now > was * 1.2
+  return <> · <span className={up ? 'c2-was-up' : ''}>was {fmt(was)} ms{up ? ' ↑' : ''}</span></>
+}
+
 function Meters({ hidePct }) {
+  const base = useLatency((s) => s.baseline)
+  const spikes = useLatency((s) => s.spikes)
   const view = useLatency((s) => s.view)
   const reqs = useLatency((s) => s.reqs)
   const pages = useLatency((s) => s.pages)
@@ -144,29 +165,30 @@ function Meters({ hidePct }) {
         </div>
         <div className="meter">
           <div className="meter-l">Median page</div>
-          <div className="meter-n">{st?.p50 ?? '—'}{st && <small> ms</small>}</div>
+          <div className="meter-n">{st ? fmt(st.p50) : '—'}{st && <small> ms</small>}</div>
           <div className="meter-s">{st ? 'a typical page is still quick' : 'no pages loaded'}</div>
         </div>
       </div>
     )
   }
   const st = stats(reqs)
+  const b = spikes && reqs.length ? base : null
   return (
     <div className="meters">
       <div className="meter">
         <div className="meter-l">Average</div>
-        <div className="meter-n">{st?.mean ?? '—'}{st && <small> ms</small>}</div>
-        <div className="meter-s">sum ÷ count</div>
+        <div className="meter-n">{st ? fmt(st.mean) : '—'}{st && <small> ms</small>}</div>
+        <div className="meter-s">sum ÷ count<Was now={st?.mean} was={b?.mean} /></div>
       </div>
       <div className={`meter ${st && !hidePct ? 'is-fast' : ''}`}>
         <div className="meter-l">Median (p50)</div>
-        <div className="meter-n">{hidePct || !st ? '—' : st.p50}{st && !hidePct && <small> ms</small>}</div>
-        <div className="meter-s">{hidePct ? 'explained next' : 'half are faster than this'}</div>
+        <div className="meter-n">{hidePct || !st ? '—' : fmt(st.p50)}{st && !hidePct && <small> ms</small>}</div>
+        <div className="meter-s">{hidePct ? 'explained next' : b ? <>half are faster<Was now={st?.p50} was={b.p50} /></> : 'half are faster than this'}</div>
       </div>
-      <div className={`meter ${st && !hidePct ? (st.p99 >= SLOW ? 'is-cost' : 'is-warn') : ''}`}>
+      <div className={`meter ${st && !hidePct && st.p99 >= SLOW ? 'is-cost' : ''}`}>
         <div className="meter-l">99th percentile (p99)</div>
-        <div className="meter-n">{hidePct || !st ? '—' : st.p99}{st && !hidePct && <small> ms</small>}</div>
-        <div className="meter-s">{hidePct ? 'explained next' : 'only 1 in 100 is slower'}</div>
+        <div className="meter-n">{hidePct || !st ? '—' : fmt(st.p99)}{st && !hidePct && <small> ms</small>}</div>
+        <div className="meter-s">{hidePct ? 'explained next' : b ? <>1 in 100 slower<Was now={st?.p99} was={b.p99} /></> : 'only 1 in 100 is slower'}</div>
       </div>
     </div>
   )
@@ -177,7 +199,7 @@ export default function Ch2LatencyStage({ show = {} }) {
   return (
     <div className="stage c2-root">
       <div className={`stage-top ${show.curve ? 'c2-lat-top' : ''}`}>
-        <Bars hidePct={show.hidePct} />
+        <Bars hidePct={show.hidePct} slo={show.slo} tail={show.tail} />
         {show.curve && <Curve />}
       </div>
       <div className="stage-bottom">

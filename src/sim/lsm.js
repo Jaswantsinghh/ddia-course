@@ -27,6 +27,7 @@ const initial = () => ({
   lastRead: null,    // { key, value, checked, where, tomb }
   term: [],
   crashes: 0,
+  lastReplay: 0,     // writes replayed from the WAL by the last recovery
   compactions: 0,
   ranges: 0,
   demoReads: 0,
@@ -38,6 +39,13 @@ export const useLSM = create((set, get) => ({
 
   reset: () => set(initial()),
   // Called by the player on step change: drop the last action's highlight unless it is still animating.
+  /** opened straight at a later step (deep link): lay down the segments earlier steps would have written */
+  seedSegments: (batches) => {
+    const s = get()
+    if (s.busy || s.segs.length || s.mem.length) return
+    const segs = batches.map((pairs, i) => ({ id: i + 1, entries: pairs.map(([k, v]) => mk(k, v)).sort((a, b) => (a.key < b.key ? -1 : 1)) })).reverse()
+    set({ segs, nextSeg: batches.length + 1 })
+  },
   settle: () => { if (!get().busy) set({ op: null }) },
 
   pushTerm: (cmd, out, tone = 'ok') =>
@@ -82,12 +90,26 @@ export const useLSM = create((set, get) => ({
       await sleep(260)
     }
     set({ busy: false, ranges: get().ranges + 1, op: { type: 'rangeDone', lo, hi, hits } })
-    get().pushTerm(`scan ${lo}..${hi}`, `${hits.map((j) => DEMO[j].key).join(', ')}   ← one contiguous read`)
+    get().pushTerm(`scan ${lo}..${hi}`, `${hits.map((j) => DEMO[j].key).join(', ')}   ← 1 seek, then ${hits.length} records read forward`)
   },
 
   /* ── LSM writes ── */
   put: async (key, value, tomb = false) => {
     if (get().busy) return
+    await get().write(key, value, tomb)
+  },
+  /** several puts as one action: holds busy for the whole batch so no other write can interleave */
+  putMany: async (pairs, gap = 420) => {
+    if (get().busy) return false
+    for (const [k, v] of pairs) {
+      set({ busy: true })
+      await get().write(k, v)
+      set({ busy: true })
+      await sleep(gap)
+    }
+    set({ busy: false })
+  },
+  write: async (key, value, tomb = false) => {
     const e = mk(key, value, tomb)
     const s = get()
     const mem = [...s.mem.filter((m) => m.key !== key), e].sort(byKey)
@@ -151,7 +173,7 @@ export const useLSM = create((set, get) => ({
       set((st) => ({ mem: [...st.mem.filter((m) => m.key !== e.key), e].sort(byKey), op: { type: 'replay', idx: i, uid: e.uid } }))
       await sleep(480)
     }
-    set((st) => ({ busy: false, crashes: st.crashes + 1, op: { type: 'replayDone' } }))
+    set((st) => ({ busy: false, crashes: st.crashes + 1, lastReplay: wal.length, op: { type: 'replayDone', n: wal.length } }))
     get().pushTerm('replay WAL', `${wal.length} writes replayed → memtable restored`)
   },
 
@@ -159,7 +181,7 @@ export const useLSM = create((set, get) => ({
   compact: async () => {
     const s = get()
     if (s.busy) return
-    if (s.segs.length < 2) { get().pushTerm('compact', `nothing to merge: ${s.segs.length} segment on disk (flush the memtable first)`, 'warn'); return }
+    if (s.segs.length < 2) { get().pushTerm('compact', `not yet: ${s.segs.length} segment on disk, nothing to merge. Flush the memtable first.`, 'hint'); return false }
     set({ busy: true, merging: { entries: [] }, op: { type: 'merge' } })
     const inputs = s.segs.map((sg) => ({ id: sg.id, entries: sg.entries.map((e) => ({ ...e })) })) // newest first
     const view = () => inputs.map((sg) => ({ id: sg.id, entries: sg.entries }))
@@ -176,7 +198,7 @@ export const useLSM = create((set, get) => ({
       inputs.forEach((sg) => sg.entries.forEach((e) => { if (losers.includes(e.uid)) e.dead = true }))
       if (winner.tomb) winner.dead = true
       set({ segs: view(), op: { type: 'merge', key: minKey, winner: winner.uid, losers } })
-      await sleep(losers.length || winner.tomb ? 750 : 380)
+      await sleep(losers.length || winner.tomb ? 480 : 240)
       // phase 2: winner flies to output (unless it's a tombstone being retired), losers vanish
       owners.forEach((sg) => sg.entries.shift())
       dropped += losers.length

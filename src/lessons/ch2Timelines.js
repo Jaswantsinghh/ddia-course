@@ -25,14 +25,19 @@ export const homeTimelines = {
       kind: 'do',
       eyebrow: 'Build on read',
       title: 'Open a few timelines',
-      body: `Let a few people post, then open some timelines. You can also click any card.\n\nTo build a timeline, the database looks up **every account that person follows** and merges their posts. Watch the cyan reads fly in, and the **Reads to open a timeline** meter. Then open **kai's**: kai follows ten accounts, so the meter jumps to 10.`,
+      body: `Let a few people post, then open some timelines. You can also click any card.\n\nTo build a timeline, the database looks up **every account that person follows** and merges their posts. Watch which cards light up cyan, and the **Reads to open a timeline** meter. Then open **kai's**, who follows the most accounts. What does the meter say?`,
       actions: [
         { label: 'ana, ben and cai post', run: (db) => { db.post('ana'); db.post('ben'); db.post('cai') } },
         { label: 'open ben\'s timeline', run: (db) => db.load('ben') },
-        { label: 'open kai\'s timeline', run: (db) => db.load('kai'), accent: 'rose' },
+        { label: 'open kai\'s timeline', run: (db) => db.load('kai') },
       ],
       goal: (s) => s.posts.length >= 3 && s.pullLoads >= 2 && s.kaiLoaded,
-      goalText: 'Post something, then open two timelines, kai\'s included',
+      get goalText() {
+        const s = useTimeline.getState()
+        return s.posts.length >= 3 && s.pullLoads >= 2 && s.kaiLoaded
+          ? 'Done: kai\'s timeline took 10 reads, one per account kai follows'
+          : 'Post something, then open two timelines, kai\'s included'
+      },
     },
     {
       kind: 'choice',
@@ -74,7 +79,7 @@ export const homeTimelines = {
       title: 'Let nova post',
       body: `Every follower gets a copy. nova has **two million** followers.\n\nLet nova post and watch the meters. The twelve people here get their copy only when the queue reaches them, at random points along the way.`,
       actions: [
-        { label: 'nova posts', run: (db) => db.post('nova'), accent: 'rose' },
+        { label: 'nova posts', run: (db) => db.post('nova') },
       ],
       goal: (s) => s.celebPushPosts >= 1,
       goalText: 'Have nova post while copying on post',
@@ -85,9 +90,9 @@ export const homeTimelines = {
       title: 'What do you do about nova?',
       body: `One post just cost two million writes, and nova's followers saw it late. What's the best fix?`,
       options: [
-        { t: 'Skip copying to some followers, so the queue is shorter', why: 'Those people chose to follow nova. Quietly leaving some of them out means they miss posts they asked to see.' },
-        { t: 'Keep celebrity posts apart and add them in when a timeline is opened', ok: true },
-        { t: 'Go back to building every timeline on read', why: 'That brings back the 400 million lookups a second, for everyone, to fix a problem only a few accounts cause.' },
+        { t: 'Skip copying to some followers so the delivery queue stays short', why: 'Those people chose to follow nova. Quietly leaving some of them out means they miss posts they asked to see.' },
+        { t: 'Store celebrity posts apart; merge them on read', ok: true },
+        { t: 'Go back to building every timeline on read, for everyone', why: 'That brings back the 400 million lookups a second, for everyone, to fix a problem only a few accounts cause.' },
       ],
       explain: `Mix the two. Ordinary posts are copied on post. A celebrity's posts go on a separate **shelf**, and are merged in when a timeline is opened. That's one extra read per timeline instead of millions of writes per post.`,
     },
@@ -95,7 +100,7 @@ export const homeTimelines = {
       kind: 'do',
       eyebrow: 'Both at once',
       title: 'Copy most posts, merge the famous ones',
-      body: `Switch to the mixed approach. Let nova post again: one write, onto the shelf. Then open anyone's timeline. Both kinds of post show up, and it took just **2 reads**.`,
+      body: `Switch to the mixed approach. Let nova post again, then open anyone's timeline. Do both kinds of post show up? How many reads did it take?`,
       actions: [
         { label: 'switch to the mixed approach', run: (db) => db.setMode('hybrid'), once: true, accent: 'amber' },
         { label: 'nova posts', run: (db) => db.post('nova') },
@@ -103,7 +108,12 @@ export const homeTimelines = {
         { label: 'open lea\'s timeline', run: (db) => db.load('lea') },
       ],
       goal: (s) => s.mode === 'hybrid' && s.celebHybridPosts >= 1 && s.hybridLoadsWithStar >= 1 && s.backlog === 0,
-      goalText: 'Post as nova, then open a timeline that shows it',
+      get goalText() {
+        const s = useTimeline.getState()
+        return s.mode === 'hybrid' && s.celebHybridPosts >= 1 && s.hybridLoadsWithStar >= 1 && s.backlog === 0
+          ? 'Done: 2 reads, the stored timeline plus the celebrity shelf'
+          : 'Post as nova, then open a timeline that shows it'
+      },
     },
     {
       kind: 'choice',
@@ -111,9 +121,9 @@ export const homeTimelines = {
       title: 'Which one helps?',
       body: `A messaging app's group chats have at most 20 people, and messages are read far more often than they're sent. Which approach fits best?`,
       options: [
-        { t: 'Build on read: it\'s simpler', why: 'Simpler, but every read pays for it, and reads are the common case here.' },
-        { t: 'Copy on post: fan-out is capped at 20', ok: true },
-        { t: 'The mixed approach, to be safe', why: 'The shelf exists for accounts with huge fan-out. With at most 20 people there\'s no celebrity to set aside.' },
+        { t: 'Build on read: it\'s the simpler design', why: 'Simpler, but every read pays for it, and reads are the common case here.' },
+        { t: 'The mixed approach, to be on the safe side', why: 'The shelf exists for accounts with huge fan-out. With at most 20 people there\'s no celebrity to set aside.' },
+        { t: 'Copy on post: at most 20 copies', ok: true },
       ],
       explain: `Copying is cheap when the fan-out is small and known, and it makes the frequent operation, reading, as fast as possible. The right answer depends on the **shape of the load**: how often each thing happens, and how lopsided it is.`,
     },

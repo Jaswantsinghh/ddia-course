@@ -2,7 +2,7 @@
 // built from it (read side). During a replay the event being applied gets the one glow.
 import { useEffect, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { useEvents, DOCKS, RIDERS, describe } from '../sim/ch3Events'
+import { useEvents, DOCKS, RIDERS, describe, LAG_MS } from '../sim/ch3Events'
 import { Terminal } from './LogStage'
 import './Stage.css'
 import './Ch3Stage.css'
@@ -24,14 +24,15 @@ function Log() {
       <div className="panel-h">
         <span className="chip chip-amber">DISK</span>
         <span className="panel-t">Event log</span>
-        <span className="panel-sub">append-only · oldest first</span>
+        <span className="panel-sub">{replaying?.applied ? 'shown in the order being applied' : 'append-only · oldest first'}</span>
       </div>
       <div className="c3-log-b mono" ref={box}>
-        {log.map((e) => (
+        {(replaying?.applied ? replaying.applied.map((a) => ({ ...log.find((e) => e.n === a.n), moved: a.moved })) : log).map((e) => (
           <motion.div key={e.n} layout="position" initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }}
-            className={`c3-ev ${e.seed ? 'is-seed' : ''} ${replaying?.at === e.n ? 'is-now' : ''}`}>
+            className={`c3-ev ${e.seed ? 'is-seed' : ''} ${replaying?.at === e.n ? 'is-now' : ''} ${e.moved ? 'is-moved' : ''}`}>
             <span className="c3-ev-n">#{e.n}</span>
             <span>{describe(e)}</span>
+            {e.moved ? <span className="c3-ev-tag is-moved">⇅ swapped</span> : e.seed ? <span className="c3-ev-tag">earlier</span> : null}
           </motion.div>
         ))}
       </div>
@@ -59,10 +60,11 @@ function DockView() {
     return d
   })()
   return (
-    <div className={`c3-view ${replaying?.view === 'docks' ? 'is-building' : ''}`}>
+    <div className={`c3-view ${replaying?.view === 'docks' ? 'is-building' : ''} ${lagging ? 'is-lagging' : ''}`}>
+      {lagging && <i key={lagging} className="c3-lagbar" style={{ animationDuration: `${LAG_MS}ms` }} />}
       <div className="c3-view-h">
         <b>Bikes at each dock</b>
-        <span className={`mono ${lagging ? 'is-lag' : ''}`}>{replaying?.view === 'docks' ? `rebuilding · at event #${replaying.at}` : lagging ? `catching up with event #${lagging}…` : 'view · worked out from the log'}</span>
+        <span className={`mono ${lagging ? 'is-lag' : ''}`}>{replaying?.view === 'docks' ? (replaying.at === 0 ? 'view deleted · replaying from #1' : `rebuilding · at event #${replaying.at}`) : lagging ? `catching up with event #${lagging}…` : 'view · worked out from the log'}</span>
       </div>
       <div className="c3-docks">
         {DOCKS.map((d) => (
@@ -84,7 +86,8 @@ function DockView() {
       </div>
       {view.problems.length > 0 && (
         <div className="c3-problems mono">
-          {view.problems.slice(0, 2).map((p) => <div key={p}>{p}</div>)}
+          {view.problems.slice(0, 4).map((p) => <div key={p}>{p}</div>)}
+          {view.problems.length > 4 && <div>+{view.problems.length - 4} more</div>}
         </div>
       )}
     </div>
@@ -153,7 +156,7 @@ function Meters() {
       <div className={`meter ${problems ? 'is-cost' : shuffled ? 'is-fast' : ''}`}>
         <div className="meter-l">Impossible things in the dock view</div>
         <div className="meter-n">{shuffled || problems ? problems : '—'}</div>
-        <div className="meter-s">{problems ? 'events applied in the wrong order' : shuffled ? 'view matches the log again' : 'replay out of order to see'}</div>
+        <div className="meter-s">{problems ? 'events applied in the wrong order' : shuffled ? 'view matches the log again' : 'nothing replayed yet'}</div>
       </div>
     </div>
   )

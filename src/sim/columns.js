@@ -84,6 +84,8 @@ export const useCols = create((set, get) => ({
   ...initial(),
 
   reset: () => set(initial()),
+  // Called by the player on step change: drop the last action's highlight unless it is still animating.
+  settle: () => { if (!get().busy) set({ op: null }) },
 
   /** put the table into the state a later step expects (sorted, unscrambled) */
   ensureSorted: () => {
@@ -146,7 +148,8 @@ export const useCols = create((set, get) => ({
   /* ── bitmap encoding of the product column ── */
   encodeBitmaps: async () => {
     const s = get()
-    if (s.busy || s.enc >= 1) return
+    if (s.busy) return false
+    if (s.enc >= 1) return
     set({ busy: true })
     for (let i = 0; i < s.rows.length; i++) {
       set({ op: { type: 'bitmap', i } })
@@ -158,7 +161,9 @@ export const useCols = create((set, get) => ({
 
   encodeRle: async () => {
     const s = get()
-    if (s.busy || s.enc !== 1) return
+    if (s.busy) return false
+    if (s.enc < 1) { get().pushTerm('-- run-length encode', 'not yet: encode the date column as bitmaps first', 'hint'); return false }
+    if (s.enc > 1) return
     set({ busy: true })
     for (let p = 0; p < DATES.length; p++) {
       set({ op: { type: 'rle', p } })
@@ -236,13 +241,15 @@ export const useCols = create((set, get) => ({
       set({ op: { type: 'wq', ci: rows.length, bi: i, part: 'mem' } })
       await sleep(260)
     }
-    set({ busy: false, wQueries: get().wQueries + 1, op: { type: 'wqDone' } })
+    // keep what the query read lit up: the two column files, their kiwi entries, and the buffer rows
+    set({ busy: false, wQueries: get().wQueries + 1, op: { type: 'wqDone', ci: rows.length, bi: buf.length, part: 'done' } })
     get().pushTerm(`SELECT SUM(qty) WHERE product='kiwi'`, `${sum}   ← ${fromDisk} from column files + ${sum - fromDisk} from the buffer`)
   },
 
   flush: async () => {
     const s = get()
-    if (s.busy || !s.buffer.length) return
+    if (s.busy) return false
+    if (!s.buffer.length) { get().pushTerm('flush buffer', 'not yet: INSERT some rows first, the buffer is empty', 'hint'); return false }
     set({ busy: true, op: { type: 'flushing' } })
     await sleep(500)
     const n = s.buffer.length
@@ -283,7 +290,8 @@ export const useCols = create((set, get) => ({
 
   readCube: async (product) => {
     const s = get()
-    if (s.busy || !s.cube) return
+    if (s.busy) return false
+    if (!s.cube) { get().pushTerm(`SELECT SUM(qty) WHERE product='${product}'`, 'not yet: build the cube first', 'hint'); return false }
     const total = DATES.reduce((a, d) => a + s.cube[d][product], 0)
     set({ cubeReads: s.cubeReads + 1, op: { type: 'cubeRead', p: product } })
     get().pushTerm(`SELECT SUM(qty) WHERE product='${product}'`, `${total}   ← read 1 precomputed total, scanned 0 rows`)

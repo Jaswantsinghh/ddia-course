@@ -1,4 +1,4 @@
-// Lesson 4.7 — Vector indexes & semantic search.
+// Lesson 4.8 — Vector indexes & semantic search.
 // Original explanations; concepts follow DDIA (2nd ed.) Chapter 4, "Multidimensional and Full-Text
 // Indexes", "Full-Text Search" and "Vector Embeddings".
 import { useVec } from '../sim/vectors'
@@ -11,7 +11,7 @@ export const vectorIndex = {
   store: useVec,
   Stage: VectorStage,
   chapter: 4,
-  num: '4.7',
+  num: '4.8',
   title: 'Vector indexes: search by meaning',
   blurb: 'Search by meaning, not by words: turn text into points in space, then find the nearest ones fast with IVF and HNSW.',
   minutes: 14,
@@ -32,7 +32,7 @@ export const vectorIndex = {
       stage: { mode: 'text' },
       actions: [
         { label: 'search "red apples"', run: (db) => db.keyword('red apples') },
-        { label: 'search "close my account"', run: (db) => db.keyword('close my account'), accent: 'rose' },
+        { label: 'search "close my account"', run: (db) => db.keyword('close my account') },
       ],
       goal: (s) => s.kwMiss,
       goalText: 'Find a search that keywords can’t answer',
@@ -77,7 +77,7 @@ export const vectorIndex = {
       stage: { mode: 'space' },
       enter: (db) => db.focus('puppy'),
       actions: [
-        { label: 'index on x only: near "puppy"', run: (db) => db.stripe(), accent: 'amber' },
+        { label: 'index on x only: near "puppy"', run: (db) => db.stripe() },
         { label: 'nearest 3  -- flat (check everything)', run: (db) => db.flat() },
       ],
       goal: (s) => s.flats >= 1,
@@ -114,7 +114,7 @@ export const vectorIndex = {
       enter: (db) => { db.ensure({ ivf: true }); if (db.q?.label !== 'banana smoothie') db.place('banana smoothie') },
       actions: [
         { label: 'nearest 3  -- ivf, probes = 1', run: (db) => db.ivf(1) },
-        { label: 'nearest 3  -- ivf, probes = 2', run: (db) => db.ivf(2), accent: 'amber' },
+        { label: 'nearest 3  -- ivf, probes = 2', run: (db) => db.ivf(2) },
       ],
       goal: (s) => s.ivfFullSeen,
       goalText: 'Get 100% recall with more probes',

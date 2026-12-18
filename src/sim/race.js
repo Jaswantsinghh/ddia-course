@@ -112,8 +112,9 @@ export const useRace = create((set, get) => ({
     const m = { lsm: model('lsm', wl), bt: model('bt', wl) }
     const total = { lsm: m.lsm.time * ops * (m.lsm.stalls ? 1.15 : 1), bt: m.bt.time * ops }
     const slow = Math.max(total.lsm, total.bt)
-    const VIS = 4200, STALL_MS = 420
-    const vis = { lsm: Math.max(700, (VIS * total.lsm) / slow), bt: Math.max(700, (VIS * total.bt) / slow) }
+    // long enough to watch: the slower lane takes ~6.5 s, the faster never less than 1.8 s
+    const VIS = 6500, STALL_MS = 520
+    const vis = { lsm: Math.max(1800, (VIS * total.lsm) / slow), bt: Math.max(1800, (VIS * total.bt) / slow) }
     set({ busy: true, running: wl, op: { type: 'run', wl }, lanes: { lsm: lane(), bt: lane() } })
     const st = {
       lsm: { p: 0, stallLeft: 0, stalls: [...(m.lsm.stalls || [])], head: 3, finishedAt: null },
@@ -127,7 +128,8 @@ export const useRace = create((set, get) => ({
       const lanes = { ...get().lanes }
       for (const e of ['lsm', 'bt']) {
         const t = st[e]
-        if (t.finishedAt != null) { lanes[e] = { ...lanes[e], cells: paint(lanes[e].cells, e, 'idle', t, false) }; continue }
+        // a finished lane keeps its I/O trail (frozen at reduced strength) as evidence until the next run
+        if (t.finishedAt != null) continue
         let stalled = false
         if (t.stallLeft > 0) { t.stallLeft -= DT; stalled = true }
         else {
@@ -139,10 +141,11 @@ export const useRace = create((set, get) => ({
           t.finishedAt = elapsed
           if (!first) first = e
         }
+        const cells = paint(lanes[e].cells, e, W.io, t, stalled)
         lanes[e] = {
           ...lanes[e], p: t.p, ops: Math.round(t.p * ops), stall: stalled,
           done: t.finishedAt != null, place: t.finishedAt != null ? (first === e ? 1 : 2) : null,
-          cells: paint(lanes[e].cells, e, W.io, t, stalled),
+          cells: t.finishedAt != null ? cells.map((c) => (c.t ? { ...c, h: Math.max(c.h, 0.6), frozen: true } : c)) : cells,
         }
       }
       set({ lanes })
@@ -169,8 +172,9 @@ export const useRace = create((set, get) => ({
       live, btFile, space,
     })
     const name = { lsm: 'LSM-tree', bt: 'B-tree' }
-    const extra = wl === 'hot' ? ' · LSM now holds ~1,000 stale versions until compaction' : wl === 'deletes' ? ' · B-tree file did not shrink' : ''
-    get().pushTerm(`bench ${wl}`, (winner === 'tie' ? `photo finish: within ${Math.round((ratio - 1) * 100)}%` : `${name[winner]} wins by ${ratio.toFixed(1)}×`) + extra, winner === 'tie' ? 'warn' : 'ok')
+    const extra = wl === 'hot' ? ' · LSM now holds ~1,000 stale versions until compaction'
+      : wl === 'deletes' ? ' · LSM compaction dropped the deleted rows · B-tree file did not shrink: the freed slots stay inside its pages (fragmented) until a cleanup job such as VACUUM runs' : ''
+    get().pushTerm(`bench ${wl}`, (winner === 'tie' ? `photo finish: within ${Math.round((ratio - 1) * 100)}%` : `${name[winner]} wins by ${ratio.toFixed(1)}×`) + extra)
   },
 
 }))

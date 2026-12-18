@@ -39,6 +39,7 @@ const initial = () => ({
   loads: 0, pullLoads: 0, pushLoads: 0, hybridLoads: 0, kaiLoaded: false,
   pushPosts: 0, celebPushPosts: 0, celebHybridPosts: 0, hybridLoadsWithStar: 0,
   backlog: 0, peakBacklog: 0,
+  reading: [],          // accounts being looked up by the timeline open in progress (pull mode)
   term: [],
   busy: false,
 })
@@ -46,10 +47,13 @@ const initial = () => ({
 let fk = 1
 let pid = 1
 let drainGen = 0
+let readGen = 0
 
 export const useTimeline = create((set, get) => ({
   ...initial(),
   reset: () => { drainGen++; set(initial()) },
+  // called by the player on every step change: drop transient highlights
+  settle: () => set({ reading: [] }),
   pushTerm: (cmd, out, tone = 'ok') => set((s) => ({ term: [...s.term.slice(-5), { id: Math.random(), cmd, out, tone }] })),
 
   fly: (from, to, kind, delay = 0) => {
@@ -62,7 +66,8 @@ export const useTimeline = create((set, get) => ({
 
   setMode: (mode) => {
     if (get().mode === mode) return
-    set({ mode })
+    // the open timeline was built the old way; clear it so the panel doesn't show stale costs
+    set({ mode, lastLoad: null })
     const out = {
       pull: 'timelines are built when someone opens the app',
       push: 'every new post is copied into each follower\'s stored timeline',
@@ -81,7 +86,7 @@ export const useTimeline = create((set, get) => ({
     if (s.mode === 'pull' || (s.mode === 'hybrid' && star)) {
       if (star && s.mode === 'hybrid') set((x) => ({ shelf: [id, ...x.shelf].slice(0, 6), celebHybridPosts: x.celebHybridPosts + 1 }))
       get().fly(author, 'db', 'write')
-      get().pushTerm(`${author} posts #${id}`, star && s.mode === 'hybrid' ? '1 write · stored on the celebrity shelf, copied nowhere' : '1 write · stored once in the posts table', 'ok')
+      get().pushTerm(`${author} posts #${id}`, star && s.mode === 'hybrid' ? '1 write to the posts table, marked celebrity · copied nowhere' : '1 write · stored once in the posts table', 'ok')
     } else if (!star) {
       const fol = followersOf(author)
       writes = 1 + fol.length
@@ -136,6 +141,10 @@ export const useTimeline = create((set, get) => ({
       lookups = followees.length
       items = s.posts.filter((p) => followees.includes(p.author))
       followees.forEach((f, i) => get().fly(f, user, 'read', i * 60))
+      // light each account as it is looked up, so the learner sees which ones a timeline costs
+      set({ reading: followees })
+      const my = ++readGen
+      setTimeout(() => { if (my === readGen) set({ reading: [] }) }, 1100 + followees.length * 60)
     } else if (s.mode === 'push') {
       lookups = 1
       items = s.boxes[user].map((id) => byId[id]).filter(Boolean)

@@ -2,10 +2,12 @@
 import { simplestDb } from './lessons/simplestDb'
 import { lsmTree } from './lessons/lsmTree'
 import { bloomFilter } from './lessons/bloomFilter'
+import { compaction } from './lessons/compaction'
 import { oltpOlap } from './lessons/ch1OltpOlap'
 import { derivedData } from './lessons/ch1Derived'
 import { cloudVsSelf } from './lessons/ch1Cloud'
 import { oneOrMany } from './lessons/ch1Distributed'
+import { microLaw } from './lessons/ch1Law'
 import { homeTimelines } from './lessons/ch2Timelines'
 import { percentiles } from './lessons/ch2Percentiles'
 import { faultTolerance } from './lessons/ch2Faults'
@@ -23,7 +25,7 @@ import { binaryEncoding } from './lessons/ch5Binary'
 import { writerReader } from './lessons/ch5Schemas'
 import { dataflow } from './lessons/ch5Dataflow'
 
-const ALL = [oltpOlap, derivedData, cloudVsSelf, oneOrMany, homeTimelines, percentiles, faultTolerance, scaling, docVsRelational, graphModels, eventSourcing, declarative, simplestDb, lsmTree, bloomFilter, bTree, storageRace, columnStorage, vectorIndex, compatibility, binaryEncoding, writerReader, dataflow]
+const ALL = [oltpOlap, derivedData, cloudVsSelf, oneOrMany, microLaw, homeTimelines, percentiles, faultTolerance, scaling, docVsRelational, graphModels, eventSourcing, declarative, simplestDb, lsmTree, bloomFilter, compaction, bTree, storageRace, columnStorage, vectorIndex, compatibility, binaryEncoding, writerReader, dataflow]
 export const LESSONS = Object.fromEntries(ALL.map((l) => [l.id, l]))
 export const ORDER = ALL.map((l) => l.id)
 
@@ -32,12 +34,13 @@ export const ARCS = [
     id: 'I', name: 'Foundations', tag: 'One machine, done well',
     chapters: [
       {
-        n: 1, title: 'Trade-offs in data architecture', hook: 'OLTP vs OLAP, source of truth vs copies, cloud vs self-hosted, one node vs many',
+        n: 1, title: 'Trade-offs in data architecture', hook: 'OLTP vs OLAP, source of truth vs copies, cloud vs self-hosted, one node vs many, microservices and the law',
         lessons: [
           { id: 'oltp-olap', num: '1.1', title: 'OLTP vs OLAP: two kinds of work' },
           { id: 'derived-data', num: '1.2', title: 'Derived data: the original and its copies' },
           { id: 'cloud-vs-self', num: '1.3', title: 'Cloud vs self-hosted: rent or own?' },
           { id: 'one-node-or-many', num: '1.4', title: 'Distributed systems: one machine or many?' },
+          { id: 'microservices-law', num: '1.5', title: 'Microservices and the law: costs beyond the code' },
         ],
       },
       {
@@ -59,15 +62,16 @@ export const ARCS = [
         ],
       },
       {
-        n: 4, title: 'Storage & retrieval', hook: 'Logs, LSM-trees, B-trees, column stores, vector indexes',
+        n: 4, title: 'Storage & retrieval', hook: 'Logs, LSM-trees, compaction, B-trees, column stores, vector indexes',
         lessons: [
           { id: 'simplest-db', num: '4.1', title: 'Logs & indexes: the simplest database' },
           { id: 'lsm-tree', num: '4.2', title: 'LSM-trees: sort, buffer, merge' },
           { id: 'bloom-filter', num: '4.3', title: 'Bloom filters: skip files you don’t need' },
-          { id: 'b-tree', num: '4.4', title: 'B-trees: one page at a time' },
-          { id: 'storage-race', num: '4.5', title: 'LSM vs B-tree: the race' },
-          { id: 'column-storage', num: '4.6', title: 'Column stores: read only what you need' },
-          { id: 'vector-index', num: '4.7', title: 'Vector indexes: search by meaning' },
+          { id: 'compaction', num: '4.4', title: 'Compaction strategies: which files get merged?' },
+          { id: 'b-tree', num: '4.5', title: 'B-trees: one page at a time' },
+          { id: 'storage-race', num: '4.6', title: 'LSM vs B-tree: the race' },
+          { id: 'column-storage', num: '4.7', title: 'Column stores: read only what you need' },
+          { id: 'vector-index', num: '4.8', title: 'Vector indexes: search by meaning' },
         ],
       },
       {

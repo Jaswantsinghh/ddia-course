@@ -1,4 +1,4 @@
-// Stage for lesson 4.5: two lanes (LSM-tree vs B-tree) racing the same workload,
+// Stage for lesson 4.6: two lanes (LSM-tree vs B-tree) racing the same workload,
 // each with a strip of disk blocks showing where its I/O lands, plus a scorecard.
 import { motion, AnimatePresence } from 'framer-motion'
 import { useRace, WORKLOADS, START_SPACE } from '../sim/race'
@@ -40,7 +40,7 @@ function Lane({ id }) {
       </div>
       <div className="race-disk">
         {L.cells.map((c, i) => (
-          <i key={i} className={c.t ? `race-c-${c.t}` : ''} style={{ opacity: c.t ? 0.25 + c.h * 0.75 : 1 }} />
+          <i key={i} className={c.t ? `race-c-${c.t}` : ''} style={{ opacity: c.t ? (c.frozen ? 0.6 : 0.25 + c.h * 0.75) : 1 }} />
         ))}
       </div>
       <div className="race-disk-l mono">
@@ -68,12 +68,13 @@ function Track() {
       <div className="panel-h">
         <span className="panel-t">{wl ? WORKLOADS[wl].label : 'pick a workload'}</span>
         <span className="panel-sub">same machine · same disk · same data</span>
-        {running && <span className="scanning">running<b>…</b></span>}
+        {running && <span className="scanning ch4-live">running<b>…</b></span>}
       </div>
       <div className="race-lanes">
         <Lane id="lsm" />
         <Lane id="bt" />
       </div>
+      <Rounds />
       <div className="race-legend mono">
         <span><i className="race-c-w" /> write</span><span><i className="race-c-r" /> read</span>
         <span><i className="race-c-compact" /> compaction</span><span><i className="race-c-fp" /> wasted read (Bloom false positive)</span>
@@ -83,12 +84,35 @@ function Track() {
   )
 }
 
+// Every round's result stays on the stage, so a summary can be answered from the screen.
+const ROUND_ORDER = ['inserts', 'reads', 'ranges', 'hot', 'deletes']
+function Rounds() {
+  const results = useRace((s) => s.results)
+  const running = useRace((s) => s.running)
+  return (
+    <div className="race-rounds" aria-label="Results of every round">
+      <div className="race-rounds-h mono">rounds</div>
+      {ROUND_ORDER.map((wl) => {
+        const r = results[wl]
+        return (
+          <div key={wl} className={`race-round ${running === wl ? 'is-running' : ''}`}>
+            <span className="race-round-n mono">{WORKLOADS[wl].short}</span>
+            <b className="race-round-w">{r ? (r.winner === 'tie' ? 'tie' : NAME[r.winner]) : '—'}</b>
+            <span className="race-round-m mono">{r ? (r.winner === 'tie' ? `within ${Math.round((r.ratio - 1) * 100)}%` : `by ${r.ratio.toFixed(1)}×`) : running === wl ? 'running…' : 'not run'}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 const fmt = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : n >= 10 ? Math.round(n).toString() : n.toFixed(n ? 1 : 0))
 
-function Bar({ v, max, best, worst, label, ghost }) {
+// Bars are neutral. Only the total-time row paints its winner (mint); other rows tag the lower value.
+function Bar({ v, max, best, verdict, label, ghost }) {
   return (
-    <div className={`race-bar ${best ? 'is-best' : ''} ${worst ? 'is-worst' : ''}`}>
-      <div className="race-bar-t mono"><span>{label}</span></div>
+    <div className={`race-bar ${best ? (verdict ? 'is-best' : 'is-lower') : ''}`}>
+      <div className="race-bar-t mono"><span>{label}</span>{best && !verdict && <em> ✓ lower</em>}</div>
       <div className="race-bar-track">
         {ghost != null && max > 0 && <span className="race-bar-ghost" style={{ left: `${Math.min(100, (ghost / max) * 100)}%` }} title="at start" />}
         <motion.div className="race-bar-fill" initial={{ width: 0 }} animate={{ width: `${max ? Math.max(3, (v / max) * 100) : 0}%` }} transition={{ type: 'spring', stiffness: 120, damping: 20 }} /></div>
@@ -96,16 +120,17 @@ function Bar({ v, max, best, worst, label, ghost }) {
   )
 }
 
-function Row({ title, lsm, bt, unit, lowerBetter = true, note, ghost }) {
+function Row({ title, lsm, bt, unit, lowerBetter = true, note, ghost, verdict = false }) {
   const max = Math.max(lsm, bt, ghost ? Math.max(ghost.lsm, ghost.bt) : 0)
   const close = Math.max(lsm, bt) === 0 || Math.max(lsm, bt) / Math.max(1e-9, Math.min(lsm, bt)) < 1.2
-  const lsmBest = !close && (lowerBetter ? lsm < bt : lsm > bt)
-  const btBest = !close && !lsmBest
+  const neutral = lowerBetter == null
+  const lsmBest = !neutral && !close && (lowerBetter ? lsm < bt : lsm > bt)
+  const btBest = !neutral && !close && !lsmBest
   return (
     <div className="race-row">
       <div className="race-row-h"><span>{title}</span>{note && <em className="mono">{note}</em>}</div>
-      <Bar v={lsm} max={max} best={lsmBest} worst={btBest} label={`LSM ${fmt(lsm)}${unit}`} ghost={ghost?.lsm} />
-      <Bar v={bt} max={max} best={btBest} worst={lsmBest} label={`B-tree ${fmt(bt)}${unit}`} ghost={ghost?.bt} />
+      <Bar v={lsm} max={max} best={lsmBest} verdict={verdict} label={`LSM ${fmt(lsm)}${unit}`} ghost={ghost?.lsm} />
+      <Bar v={bt} max={max} best={btBest} verdict={verdict} label={`B-tree ${fmt(bt)}${unit}`} ghost={ghost?.bt} />
     </div>
   )
 }
@@ -122,14 +147,14 @@ function Scorecard() {
         {!r && <div className="race-empty mono">Run a workload to fill this in. Shorter bars are better.</div>}
         {r && (
           <motion.div key={last} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="race-rows">
-            <Row title="total time" lsm={r.lsm.time} bt={r.bt.time} unit="" note="model units" />
+            <Row title="total time" lsm={r.lsm.time} bt={r.bt.time} unit="" note="model units" verdict />
             {(r.lsm.kib > 0 || r.bt.kib > 0) && <Row title="written to disk" lsm={r.lsm.kib} bt={r.bt.kib} unit=" KiB" />}
             {(r.lsm.wa > 0 || r.bt.wa > 0) && <Row title="write amplification" lsm={r.lsm.wa} bt={r.bt.wa} unit="×" note="disk bytes ÷ data bytes" />}
             {(r.lsm.reads > 0 || r.bt.reads > 0) && <Row title="disk reads per op" lsm={r.lsm.reads} bt={r.bt.reads} unit="" />}
           </motion.div>
         )}
         <div className="race-rows race-space">
-          <Row title="disk space used" lsm={space.lsm} bt={space.bt} unit=" KiB" note={`raw data ${Math.round(live * 0.1)} KiB · | = at start`} ghost={START_SPACE} />
+          <Row title="disk space used" lsm={space.lsm} bt={space.bt} unit=" KiB" note={`raw data ${Math.round(live * 0.1)} KiB · | = at start`} ghost={START_SPACE} lowerBetter={null} />
           <div className="race-space-n mono">LSM files are compressed and packed full; B-tree pages run ~70% full.</div>
         </div>
       </div>
@@ -158,7 +183,7 @@ function RaceMeters() {
       <div className="meter">
         <div className="meter-l">workloads tried</div>
         <div className="meter-n">{tried}<small> / 5</small></div>
-        <div className="meter-bar"><div style={{ width: `${(tried / 5) * 100}%`, background: 'var(--mint)' }} /></div>
+        <div className="meter-bar"><div style={{ width: `${(tried / 5) * 100}%` }} /></div>
       </div>
     </div>
   )

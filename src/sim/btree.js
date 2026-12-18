@@ -127,6 +127,9 @@ export const useBTree = create((set, get) => ({
   ...initial(),
 
   reset: () => { rng = 7; set(initial()) },
+  // Called by the player on step change: drop the last action's highlight unless it is still animating
+  // (a crash keeps its picture: the orphan page is the state, not a highlight).
+  settle: () => { const s = get(); if (!s.busy && !s.crashed) set({ op: null }) },
 
   pushTerm: (cmd, out, tone = 'ok') =>
     set((s) => ({ term: [...s.term.slice(-5), { id: Math.random(), cmd, out, tone }] })),
@@ -201,7 +204,7 @@ export const useBTree = create((set, get) => ({
         set({ pages, nextId: meta.next, op: { type: 'split', page: child, right }, writes: writes + 2, lastWrite: { pages: written + 2 } })
         await sleep(900)
         set({ op: { type: 'crashed', page: right, left: child }, crashed: snapshot, busy: false })
-        get().pushTerm(`put ${key} ${val}`, `💥 power lost mid-split: page #${right} written, parent #${path[level - 1]?.id ?? '?'} not updated`, 'warn')
+        get().pushTerm(`put ${key} ${val}`, `power lost mid-split: page #${right} written, parent #${path[level - 1]?.id ?? '?'} not updated`, 'warn')
         return
       }
       const { right, promote } = splitPage(pages, child, meta)
@@ -245,7 +248,7 @@ export const useBTree = create((set, get) => ({
   recover: async () => {
     const s = get()
     if (s.busy) return
-    if (!s.crashed) { get().pushTerm('restart', 'clean shutdown: nothing to recover', 'warn'); return }
+    if (!s.crashed) { get().pushTerm('restart', 'not yet: cut the power mid-split first, there is nothing to recover', 'hint'); return false }
     set({ busy: true, op: { type: 'replay' } })
     await sleep(1100)
     // pages restored to the last consistent state, then the logged write is redone in full

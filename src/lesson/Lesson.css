@@ -111,7 +111,7 @@
 .fb-in { padding: 14px 16px; border-radius: 11px; font-size: 14.5px; color: var(--text-2); margin-bottom: 12px; }
 .fb-in p { margin: 0 0 8px; }
 .fb-in p:last-child { margin: 0; }
-.fb-h { font-size: 11px; letter-spacing: .18em; margin-bottom: 6px; }
+.fb-h { font-size: 12px; letter-spacing: .04em; font-weight: 600; margin-bottom: 6px; }
 .fb-right .fb-in { background: #6dffb30d; border: 1px solid #6dffb344; }
 .fb-right .fb-h { color: var(--mint); }
 .fb-wrong .fb-in { background: #ff5d8f0d; border: 1px solid #ff5d8f44; }
@@ -146,7 +146,7 @@
 .done-next-t { font-weight: 400; font-size: 13px; opacity: .8; }
 .done-sec { display: flex; gap: 10px; }
 .done-sec .btn { flex: 1; justify-content: center; }
-.done-badge { font-size: 11px; letter-spacing: .2em; color: var(--mint); }
+.done-badge { font-size: 12px; letter-spacing: .04em; color: var(--mint); }
 .recap { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-direction: column; gap: 9px; }
 .recap li { display: flex; gap: 10px; font-size: 14.5px; color: var(--text); }
 .tick { color: var(--mint); text-shadow: 0 0 10px var(--mint); }
@@ -193,3 +193,5 @@
 .tour-nav { display: flex; gap: 8px; }
 .tour-skip { background: none; border: 0; padding: 0; cursor: pointer; color: var(--text-3); font-size: 12.5px; }
 .tour-skip:hover { color: var(--text-2); }
+/* Last stop: the spotlit Continue is the one cyan button on screen; "Got it" stays quiet. */
+.tour-done { color: var(--text); border-color: var(--text-3); }

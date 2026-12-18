@@ -41,12 +41,15 @@ const initial = () => ({
   busy: false,
   restarts: 0,
   bulkLoads: 0,
+  recovery: null,       // { records, ms, done } — the cost of the last restart's rebuild
 })
 
 export const useDB = create((set, get) => ({
   ...initial(),
 
   reset: () => set(initial()),
+  // Called by the player on step change: drop the last action's highlight unless it is still animating.
+  settle: () => { if (!get().busy) set({ op: null }) },
 
   pushTerm: (cmd, out, tone = 'ok') =>
     set((s) => ({ term: [...s.term.slice(-5), { id: Math.random(), cmd, out, tone }] })),
@@ -63,7 +66,7 @@ export const useDB = create((set, get) => ({
       records: [...s.records, rec],
       bytes: s.bytes + rec.len,
       index,
-      lastWrite: { key, value, ops: s.indexOn ? 2 : 1, i: rec.i, t: Date.now() },
+      lastWrite: { key, value, ops: s.indexOn ? 2 : 1, i: rec.i, t: Date.now(), newKey: s.indexOn && !s.index[key] },
       op: { type: 'set', i: rec.i, key, t: Date.now() },
     })
     get().pushTerm(`db_set ${key} ${value}`, s.indexOn ? `appended @ byte ${rec.offset} · map[${key}] = ${rec.offset}` : `appended @ byte ${rec.offset}`)
@@ -85,7 +88,7 @@ export const useDB = create((set, get) => ({
       const rec = hit ? get().records[hit.i] : null
       set({
         busy: false,
-        op: { type: 'jumpDone', key, target: hit ? hit.i : null },
+        op: { type: 'jumpDone', key, target: hit ? hit.i : null, at: Date.now() },
         lastRead: { key, value: rec?.value ?? null, steps: hit ? 1 : 0, mode: 'jump', found: hit ? hit.i : null, n, t: Date.now() },
       })
       get().pushTerm(`db_get ${key}`, rec ? `${rec.value}   ← map said byte ${hit.offset}, read 1 record` : 'not found   ← map has no entry, read 0 records', rec ? 'ok' : 'warn')
@@ -105,7 +108,7 @@ export const useDB = create((set, get) => ({
     const rec = lastMatch != null ? recs[lastMatch] : null
     set({
       busy: false,
-      op: { type: 'scanDone', key, pos: n - 1, lastMatch },
+      op: { type: 'scanDone', key, pos: n - 1, lastMatch, at: Date.now() },
       lastRead: { key, value: rec?.value ?? null, steps: n, mode: 'scan', found: lastMatch, n, t: Date.now() },
     })
     get().pushTerm(`db_get ${key}`, rec ? `${rec.value}   ← scanned all ${n.toLocaleString()} records` : `not found   ← scanned all ${n.toLocaleString()} records`, rec ? 'ok' : 'warn')
@@ -137,7 +140,9 @@ export const useDB = create((set, get) => ({
     if (s.busy) return
     const recs = s.records
     const n = recs.length
-    set({ busy: true, indexOn: true, ram: 'rebuilding', index: {}, op: { type: 'rebuild', pos: 0 } })
+    const t0 = performance.now()
+    set({ busy: true, indexOn: true, ram: 'rebuilding', index: {}, op: { type: 'rebuild', pos: 0 },
+      ...(reason === 'restart' ? { recovery: { records: 0, of: n, done: false } } : {}) })
     const ms = n <= 12 ? 260 * Math.max(n, 1) : Math.min(2400, 800 + n * 0.8)
     const index = {}
     let done = 0
@@ -145,11 +150,13 @@ export const useDB = create((set, get) => ({
       await sweep(n, ms, (pos) => {
         for (let j = done; j <= pos; j++) index[recs[j].key] = { offset: recs[j].offset, i: j }
         done = pos + 1
-        set({ index: { ...index }, op: { type: 'rebuild', pos } })
+        set((st) => ({ index: { ...index }, op: { type: 'rebuild', pos },
+          ...(reason === 'restart' ? { recovery: { ...st.recovery, records: pos + 1 } } : {}) }))
       })
     }
     for (let j = done; j < n; j++) index[recs[j].key] = { offset: recs[j].offset, i: j }
-    set({ busy: false, ram: 'ok', index, op: { type: 'rebuildDone' } })
+    set({ busy: false, ram: 'ok', index, op: { type: 'rebuildDone' },
+      ...(reason === 'restart' ? { recovery: { records: n, of: n, ms: Math.round(performance.now() - t0), done: true } } : {}) })
     get().pushTerm(reason === 'restart' ? 'recovering index' : 'build index',
       `scanned ${n.toLocaleString()} records → ${Object.keys(index).length.toLocaleString()} keys in RAM`)
   },
@@ -158,7 +165,7 @@ export const useDB = create((set, get) => ({
   restart: async () => {
     const s = get()
     if (s.busy) return
-    set({ busy: true, ram: 'wiped', index: {}, op: { type: 'crash', t: Date.now() } })
+    set({ busy: true, ram: 'wiped', index: {}, op: { type: 'crash', t: Date.now() }, recovery: { records: 0, of: s.records.length, done: false } })
     get().pushTerm('sudo reboot', 'RAM cleared · database.log intact on disk', 'warn')
     await sleep(1400)
     set({ busy: false })

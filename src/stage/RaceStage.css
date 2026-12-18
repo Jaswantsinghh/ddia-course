@@ -1,4 +1,4 @@
-/* ── lesson 4.5: LSM vs B-tree race (all classes race-*) ── */
+/* ── lesson 4.6: LSM vs B-tree race (all classes race-*) ── */
 .stage-top.race-top { grid-template-columns: minmax(0, 1fr) 300px; }
 
 .race-panel { min-width: 0; }
@@ -11,50 +11,60 @@
 .race-status { margin-left: auto; font-size: 11.5px; color: var(--text-2); white-space: nowrap; }
 .race-idle { color: var(--text-3); }
 .race-stall { color: var(--rose); }
-.race-place-1 { color: var(--mint); font-weight: 700; }
+.race-place-1 { color: var(--text); font-weight: 700; }
 .race-place-2 { color: var(--text-3); }
 
-.race-track { position: relative; height: 16px; border-radius: 99px; background: repeating-linear-gradient(90deg, #ffffff08 0 2px, transparent 2px 24px), #0a1322; border: 1px solid var(--line-2); }
-.race-fill { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: linear-gradient(90deg, transparent, #9fb0cc55); transition: width 60ms linear; }
-.race-puck { position: absolute; top: 50%; width: 20px; height: 20px; margin-left: -10px; transform: translateY(-50%); border-radius: 50%; background: var(--text); border: 3px solid #0a1322; transition: left 60ms linear, background .3s, box-shadow .3s; }
-.race-finish { position: absolute; right: -2px; top: -6px; bottom: -6px; width: 6px; border-radius: 2px; background: repeating-linear-gradient(180deg, var(--text) 0 4px, #0a1322 4px 8px); opacity: .6; }
-.race-lane.is-stall .race-puck { background: var(--rose); box-shadow: 0 0 22px #ff5d8faa; animation: race-jitter .18s steps(2) infinite; }
-.race-lane.is-first .race-puck { background: var(--mint); }
+.race-track { position: relative; height: 16px; border-radius: 99px; background: repeating-linear-gradient(90deg, #ffffff08 0 2px, transparent 2px 24px), var(--ink-2); border: 1px solid var(--line-2); }
+.race-fill { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text-2) 33%, transparent)); transition: width 60ms linear; }
+.race-puck { position: absolute; top: 50%; width: 20px; height: 20px; margin-left: -10px; transform: translateY(-50%); border-radius: 50%; background: var(--text); border: 3px solid var(--ink-2); transition: left 60ms linear, background .3s, box-shadow .3s; }
+.race-finish { position: absolute; right: -2px; top: -6px; bottom: -6px; width: 6px; border-radius: 2px; background: repeating-linear-gradient(180deg, var(--text) 0 4px, var(--ink-2) 4px 8px); opacity: .6; }
+.race-lane.is-stall .race-puck { background: var(--rose); box-shadow: 0 0 22px color-mix(in srgb, var(--rose) 67%, transparent); animation: race-jitter .18s steps(2) infinite; }
 
 .race-disk { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; }
-.race-disk i { height: 14px; border-radius: 3px; background: #0f1d33; border: 1px solid #1d335888; transition: background .12s, box-shadow .12s; }
+.race-disk i { height: 14px; border-radius: 3px; background: var(--ink-3); border: 1px solid color-mix(in srgb, var(--line-2) 53%, transparent); transition: background .12s, box-shadow .12s; }
 .race-disk i.race-c-w, .race-legend i.race-c-w { background: var(--amber); border-color: var(--amber); }
 .race-disk i.race-c-r, .race-legend i.race-c-r { background: var(--cyan); border-color: var(--cyan); }
 /* compaction is disk writing too: amber, hatched */
-.race-disk i.race-c-compact, .race-legend i.race-c-compact { background: repeating-linear-gradient(135deg, var(--amber) 0 3px, #2a1f0a 3px 6px); border-color: var(--amber); }
+.race-disk i.race-c-compact, .race-legend i.race-c-compact { background: repeating-linear-gradient(135deg, var(--amber) 0 3px, color-mix(in srgb, var(--amber) 14%, var(--ink-1)) 3px 6px); border-color: var(--amber); }
 /* a wasted read is still a read: hollow cyan */
 .race-disk i.race-c-fp, .race-legend i.race-c-fp { background: transparent; border: 1.5px dashed var(--cyan); }
 .race-legend i.race-c-stall { background: var(--rose); border-radius: 50%; }
-.race-disk-l { display: flex; justify-content: space-between; gap: 10px; font-size: 10.5px; color: var(--text-3); }
+.race-disk-l { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; color: var(--text-3); }
 .race-io { color: var(--text-2); }
 
-.race-legend { display: flex; flex-wrap: wrap; gap: 16px; padding: 6px 20px 14px; font-size: 10.5px; color: var(--text-3); }
+.race-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 6px 20px 14px; font-size: 11px; color: var(--text-3); }
 .race-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .race-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 
 /* scorecard */
 .race-card { min-width: 0; }
-.race-card-b { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding: 12px 14px 14px; overflow: hidden; }
+.race-card-b { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding: 12px 14px 14px; overflow: auto; scrollbar-width: thin; }
 .race-empty { font-size: 12px; color: var(--text-3); line-height: 1.6; padding: 4px 2px; }
 .race-rows { display: flex; flex-direction: column; gap: 12px; }
 .race-space { padding-top: 10px; border-top: 1px dashed var(--line-2); }
 .race-row { display: flex; flex-direction: column; gap: 4px; }
 .race-row-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; color: var(--text-2); }
-.race-row-h em { font-style: normal; font-size: 10px; font-weight: 400; color: var(--text-3); }
+.race-row-h em { font-style: normal; font-size: 11px; font-weight: 400; color: var(--text-3); }
 .race-bar { display: grid; grid-template-columns: 104px 1fr; align-items: center; gap: 8px; }
-.race-bar-t { font-size: 10.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.race-bar-t { font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .race-bar-track { position: relative; height: 7px; border-radius: 4px; background: #ffffff0a; }
 .race-bar-ghost { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text-2); border-radius: 1px; z-index: 1; }
-.race-space-n { font-size: 10.5px; color: var(--text-3); line-height: 1.5; }
+.race-space-n { font-size: 11px; color: var(--text-3); line-height: 1.5; }
 .race-bar-fill { height: 100%; border-radius: 4px; background: var(--text-3); }
 .race-bar.is-best .race-bar-fill { background: var(--mint); }
 .race-bar.is-best .race-bar-t { color: var(--mint); }
-.race-bar.is-worst .race-bar-fill { background: var(--rose); }
+.race-bar.is-lower .race-bar-t { color: var(--text-2); }
+.race-bar-t em { font-style: normal; color: var(--text-2); }
+
+/* every round's result, kept on the stage */
+.race-rounds { display: grid; grid-template-columns: auto repeat(5, minmax(0, 1fr)); align-items: stretch; margin: 4px 20px 6px; border: 1px solid var(--line-2); border-radius: 10px; overflow: hidden; }
+.race-rounds-h { display: grid; place-items: center; padding: 0 10px; font-size: 11px; color: var(--text-3); border-right: 1px solid var(--line-2); }
+.race-round { display: grid; gap: 1px; padding: 7px 10px; min-width: 0; }
+.race-round + .race-round { border-left: 1px solid var(--line-2); }
+.race-round.is-running { background: color-mix(in srgb, var(--cyan) 5%, transparent); }
+.race-round-n { font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.race-round-w { font-size: 13px; color: var(--text); white-space: nowrap; }
+.race-round-m { font-size: 11px; color: var(--text-2); white-space: nowrap; }
 
 .race-score { display: flex; align-items: baseline; gap: 3px; }
 
@@ -65,4 +75,8 @@
   .race-disk { grid-template-columns: repeat(16, 1fr); }
   .race-name { font-size: 22px; }
   .race-tag { display: none; }
+  .race-rounds { grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 4px 12px 6px; }
+  .race-rounds-h { display: none; }
+  .race-round { padding: 6px; }
+  .race-round-w { font-size: 11.5px; }
 }

@@ -22,6 +22,7 @@ const initial = () => ({
   lanes: { loop: null, query: null },      // { rows, ms, plan, cells: [block indexes touched] }
   sweep: { loop: null, query: null },      // block reached by the running animation
   runsSmall: 0, runsAfterIndex: { loop: false, query: false },
+  ixLit: false,                            // the index entry is being read (lit before the blocks)
   matrix: null,                            // { filled: number } while pivoting / done
   pivoted: false,
   term: [],
@@ -53,6 +54,9 @@ export const useQuery = create((set, get) => ({
       which === 'loop' ? 'run your loop' : 'run the query',
       which === 'loop' ? `checking all ${fmt(s.rows)} orders, one by one` : `the database chose: ${usesIndex ? 'look up "Lisbon" in the index on city' : 'scan the whole table'}`,
     )
+    // an indexed run reads the index first, then fetches the blocks it points at
+    if (which === 'query') set({ ixLit: usesIndex })
+    if (usesIndex) { await wait(400); if (my !== gen) return }
     const step = usesIndex ? 1 : 4
     for (let i = 0; i < touched.length; i += step) {
       await wait(usesIndex ? 140 : 28)
@@ -94,7 +98,7 @@ export const useQuery = create((set, get) => ({
       set({ matrix: { filled: i } })
     }
     set({ busy: false, pivoted: true })
-    get().pushTerm('→ a 5 × 4 matrix', `${RATINGS.length} cells filled · ${USERS.length * FILMS.length - RATINGS.length} left as dots`)
+    get().pushTerm('→ a 5 × 4 matrix', `${RATINGS.length} cells filled · ${USERS.length * FILMS.length - RATINGS.length} left empty`)
   },
 
   seed: (what) => {

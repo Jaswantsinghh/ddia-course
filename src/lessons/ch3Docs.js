@@ -76,7 +76,7 @@ export const docVsRelational = {
       enter: (db) => { if (!db.renamed) db.seed('renamed') },
       body: `So far every question started from a recipe. Now start from an **ingredient**: which recipes use tomato?\n\nRecipes have many ingredients and each ingredient is in many recipes. That's a **many-to-many** relationship.
 
-Run it. The tables side jumps straight to the tomato rows using an index (more on that in a moment). Watch the documents side: rose outlines are documents opened for nothing.`,
+Run it, and compare how each side finds the tomato recipes. Rose outlines on the documents side are documents opened for nothing.`,
       actions: [
         { label: 'find recipes that use tomato', run: (db) => db.query('tomato') },
       ],
@@ -89,7 +89,7 @@ Run it. The tables side jumps straight to the tomato rows using an index (more o
       title: 'Speed up the documents',
       body: `The documents had to open all 8 recipes to find 3. On a real site with ${(200000).toLocaleString('en-US')} recipes, that's ${(200000).toLocaleString('en-US')} documents per search. What's the usual fix?`,
       options: [
-        { t: 'Keep a lookup list from each ingredient to the recipes that use it (an index)', ok: true },
+        { t: 'Keep a lookup list from each ingredient to the recipes that use it', ok: true },
         { t: 'Copy each whole recipe into a separate document for every single ingredient it uses', why: 'That would answer the question, but now every recipe exists in many copies, and the rename problem gets worse.' },
         { t: 'Run it on a bigger machine', why: 'Still opens every document; it only does so faster. The work grows with the site.' },
       ],

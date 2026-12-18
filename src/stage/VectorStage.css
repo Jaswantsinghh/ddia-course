@@ -1,7 +1,7 @@
-/* Lesson 4.7 — vector indexes. Every class is prefixed vec-
+/* Lesson 4.8 — vector indexes. Every class is prefixed vec-
    Glow budget: SVG gets no glows at all; the only glow is the shared --glow-cyan on the term
    being looked up (or the dashed rose outline on the page the keyword search failed to find). Points are neutral: colour
-   only marks meaning (cyan read, mint correct, rose missed); structure lines and centroids are neutral. */
+   only marks meaning (cyan read/returned, mint = a true nearest neighbour, rose missed); structure lines and centroids are neutral. */
 .vec-stage .meter-n { text-shadow: none !important; }
 .vec-top { flex: 1; min-height: 0; display: grid; gap: 16px; }
 .vec-space { grid-template-columns: minmax(0, 1fr) 220px; }
@@ -15,105 +15,122 @@
   transition: border-color .3s, background .3s, box-shadow .3s, opacity .3s;
 }
 .vec-doc-id { font-size: 11px; color: var(--text-3); }
-.vec-doc.is-touched { border-color: #5ee6ff44; }
-.vec-doc.is-hit { border-color: var(--mint); background: #6dffb30f; color: var(--text); }
-.vec-doc.is-wanted { border-color: var(--rose); border-style: dashed; background: #ff5d8f0d; }
-.vec-doc-tag { margin-left: auto; font-size: 10.5px; color: var(--rose); white-space: nowrap; }
+.vec-doc.is-touched { border-color: color-mix(in srgb, var(--cyan) 27%, transparent); }
+.vec-doc.is-hit { border-color: var(--cyan); background: color-mix(in srgb, var(--cyan) 7%, transparent); color: var(--text); }
+.vec-doc.is-wanted { border-color: var(--rose); border-style: dashed; background: color-mix(in srgb, var(--rose) 5%, transparent); }
+.vec-doc-tag { margin-left: auto; font-size: 11px; color: var(--rose); white-space: nowrap; }
 .vec-w-hit { color: var(--cyan); font-weight: 600; }
 .vec-inv { position: relative; }
 .vec-inv-body { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; padding: 12px 14px; align-content: start; }
 .vec-post { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 6px; border: 1px solid transparent; transition: background .3s, border-color .3s, box-shadow .3s; }
-.vec-post-t { font-size: 12px; color: var(--amber); min-width: 86px; }
+.vec-post-t { font-size: 12px; color: var(--text); min-width: 86px; }
+.vec-post.is-on .vec-post-t { color: var(--cyan); }
 .vec-post-l { display: flex; gap: 4px; }
-.vec-post-l b { font-size: 10.5px; font-weight: 400; padding: 0 5px; border-radius: 4px; color: var(--text-2); background: #ffffff0a; border: 1px solid var(--line-2); }
-.vec-post.is-on { background: #12314a; border-color: #5ee6ff88; }
+.vec-post-l b { font-size: 11px; font-weight: 400; padding: 0 5px; border-radius: 4px; color: var(--text-2); background: #ffffff0a; border: 1px solid var(--line-2); }
+.vec-post.is-on { background: color-mix(in srgb, var(--cyan) 15%, var(--ink-1)); border-color: color-mix(in srgb, var(--cyan) 53%, transparent); }
 .vec-post.is-cur { border-color: var(--cyan); box-shadow: var(--glow-cyan); }
-.vec-post.is-on .vec-post-l b { color: var(--cyan); border-color: #5ee6ff66; }
-.vec-post.is-none { border-color: #ff5d8f66; grid-column: 1 / -1; }
+.vec-post.is-on .vec-post-l b { color: var(--cyan); border-color: color-mix(in srgb, var(--cyan) 40%, transparent); }
+.vec-post.is-none { border-color: color-mix(in srgb, var(--rose) 40%, transparent); grid-column: 1 / -1; }
 .vec-post.is-none .vec-post-l { font-size: 11px; color: var(--rose); }
 .vec-and {
   position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center;
-  padding: 10px 12px; border-radius: var(--r); font-size: 12.5px; background: #03060bdd; border: 1px solid var(--line-2);
+  padding: 10px 12px; border-radius: var(--r); font-size: 12.5px; background: color-mix(in srgb, var(--ink-0) 87%, transparent); border: 1px solid var(--line-2);
 }
 .vec-and em { font-style: normal; color: var(--cyan); font-size: 11px; }
-.vec-and.is-ok strong { color: var(--mint); }
+.vec-and.is-ok strong { color: var(--cyan); }
 .vec-and.is-miss strong { color: var(--rose); }
-.vec-and.is-miss { border-color: #ff5d8f66; }
+.vec-and.is-miss { border-color: color-mix(in srgb, var(--rose) 40%, transparent); }
 
 /* ── map ── */
 .vec-map-panel { min-width: 0; }
 .vec-map-wrap { flex: 1; min-height: 0; padding: 8px 10px; display: flex; }
 .vec-map { width: 100%; height: 100%; overflow: visible; }
-.vec-grid line { stroke: #1d335855; stroke-width: .15; }
-.vec-glabel { font-family: var(--f-body); font-size: 3px; font-style: italic; text-anchor: middle; fill: var(--text-3); }
+.vec-grid line { stroke: color-mix(in srgb, var(--line-2) 33%, transparent); stroke-width: .15; }
+.vec-glabel { font-family: var(--f-body); font-size: 3.3px; font-style: italic; text-anchor: middle; fill: var(--text-3); }
 .vec-pt circle { fill: var(--text-2); transition: opacity .3s, r .3s; }
-.vec-pt text { font-family: var(--f-mono); font-size: 2.7px; fill: var(--text-2); transition: fill .3s, opacity .3s; }
+.vec-pt text { font-family: var(--f-mono); font-size: 2.97px; fill: var(--text-2); transition: fill .3s, opacity .3s; }
 .vec-pt.is-off { opacity: .16; }
 .vec-pt.is-cand circle { stroke: var(--amber); stroke-width: .5; }
 .vec-pt.is-checked circle { opacity: .55; }
 .vec-pt.is-cur circle { r: 2.1; fill: #fff; stroke: var(--cyan); stroke-width: .6; }
 .vec-pt.is-best { opacity: 1; }
-.vec-pt.is-best circle { r: 1.9; stroke: var(--mint); stroke-width: .55; fill: var(--mint); }
-.vec-pt.is-best text { fill: var(--mint); font-weight: 700; }
+/* returned by the search: cyan (a read result), right or wrong; the side list marks which are truly nearest */
+.vec-pt.is-best circle { r: 1.9; stroke: var(--cyan); stroke-width: .55; fill: var(--cyan); }
+.vec-pt.is-best text { fill: var(--cyan); font-weight: 700; }
 .vec-pt.is-missed { opacity: 1; }
 .vec-pt.is-missed circle { r: 2.2; fill: transparent; stroke: var(--rose); stroke-width: .5; stroke-dasharray: .9 .6; }
 .vec-pt.is-missed text { fill: var(--rose); }
 .vec-dline { stroke-width: .35; }
 .vec-dline.is-cur { stroke: var(--cyan); }
 .vec-dline.is-cent { stroke: var(--text-2); stroke-dasharray: 1 .8; }
-.vec-dline.is-best { stroke: var(--mint); opacity: .75; }
+.vec-dline.is-best { stroke: var(--cyan); opacity: .7; }
+.vec-axis { font-family: var(--f-mono); font-size: 3px; fill: var(--text-3); }
 .vec-dline.is-missed { stroke: var(--rose); stroke-dasharray: 1.2 .8; opacity: .85; }
-.vec-stripe { fill: #ffb54714; stroke: var(--amber); stroke-width: .3; stroke-dasharray: 1.5 1; }
-.vec-cell { fill: #ffffff05; stroke: #2a4a7a; stroke-width: .3; stroke-dasharray: 1 .8; transition: fill .35s, stroke .35s; }
-.vec-cell.is-cmp { fill: #dfe8f70f; }
-.vec-cell.is-probe { fill: #5ee6ff17; stroke: var(--cyan); stroke-width: .45; stroke-dasharray: none; }
-.vec-cent rect { fill: var(--text-2); stroke: #060a12; stroke-width: .3; }
+.vec-stripe { fill: color-mix(in srgb, var(--amber) 8%, transparent); stroke: var(--amber); stroke-width: .3; stroke-dasharray: 1.5 1; }
+.vec-cell { fill: #ffffff05; stroke: var(--line-3); stroke-width: .3; stroke-dasharray: 1 .8; transition: fill .35s, stroke .35s; }
+.vec-cell.is-cmp { fill: color-mix(in srgb, var(--text) 6%, transparent); }
+.vec-cell.is-probe { fill: color-mix(in srgb, var(--cyan) 9%, transparent); stroke: var(--cyan); stroke-width: .45; stroke-dasharray: none; }
+.vec-cent rect { fill: var(--text-2); stroke: var(--ink-1); stroke-width: .3; }
 .vec-cent.is-probe rect { fill: var(--cyan); }
 .vec-edge { stroke-linecap: round; }
-.vec-edge-l2 { stroke: #9fb0cc; stroke-width: .45; opacity: .8; }
-.vec-edge-l1 { stroke: #9fb0cc; stroke-width: .3; opacity: .55; }
-.vec-edge-l0 { stroke: #5f7394; stroke-width: .22; opacity: .6; }
+.vec-edge-l2 { stroke: var(--text-2); stroke-width: .45; opacity: .8; }
+.vec-edge-l1 { stroke: var(--text-2); stroke-width: .3; opacity: .55; }
+.vec-edge-l0 { stroke: var(--text-4); stroke-width: .22; opacity: .6; }
 .vec-trail { fill: none; stroke: var(--cyan); stroke-width: .55; stroke-dasharray: 1.4 .7; }
-.vec-hop { fill: #5ee6ff22; stroke: var(--cyan); stroke-width: .6; }
+.vec-hop { fill: color-mix(in srgb, var(--cyan) 13%, transparent); stroke: var(--cyan); stroke-width: .6; }
 .vec-q-ring { fill: none; stroke: var(--cyan); stroke-width: .5; animation: vec-pulse 1.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 .vec-q-dot { fill: #fff; }
 .vec-q-drop { fill: none; stroke: var(--cyan); stroke-width: .4; }
-.vec-q-t { font-family: var(--f-mono); font-size: 3px; font-weight: 700; fill: var(--cyan); paint-order: stroke; stroke: #060a12; stroke-width: .9; }
-.vec-pt text { paint-order: stroke; stroke: #060a12; stroke-width: .7; }
+.vec-q-t { font-family: var(--f-mono); font-size: 3.3px; font-weight: 700; fill: var(--cyan); paint-order: stroke; stroke: var(--ink-1); stroke-width: .9; }
+.vec-pt text { paint-order: stroke; stroke: var(--ink-1); stroke-width: .7; }
 @keyframes vec-pulse { 0% { transform: scale(1); opacity: 1 } 100% { transform: scale(2.4); opacity: 0 } }
 
 /* ── side panel ── */
 .vec-side { min-width: 0; }
-.vec-side-body { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; min-height: 0; overflow: hidden; }
+.vec-side-body { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; min-height: 0; overflow: auto; scrollbar-width: thin; }
 .vec-empty { font-size: 11.5px; color: var(--text-3); line-height: 1.6; }
 .vec-method { font-size: 11px; color: var(--cyan); }
 .vec-res { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; counter-reset: vr; }
-.vec-res li { counter-increment: vr; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 6px; border: 1px solid #6dffb344; background: #6dffb30a; font-family: var(--f-mono); font-size: 13px; }
-.vec-res li::before { content: counter(vr); font-size: 10px; color: var(--text-3); }
+.vec-res li { counter-increment: vr; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--cyan) 30%, transparent); background: color-mix(in srgb, var(--cyan) 5%, transparent); font-family: var(--f-mono); font-size: 13px; }
+.vec-res li i { font-style: normal; font-size: 12px; }
+.vec-res li .vec-ok { color: var(--mint); }
+.vec-res li .vec-no { color: var(--rose); }
+.vec-res li.is-wrong { border-style: dashed; color: var(--text-2); }
+.vec-res-h { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-3); margin-bottom: -6px; }
+.vec-res-n { font-size: 11px; color: var(--text-3); }
+.vec-res li::before { content: counter(vr); font-size: 11px; color: var(--text-3); }
 .vec-res li em { margin-left: auto; font-style: normal; font-size: 11px; color: var(--text-3); }
-.vec-missed { font-size: 11.5px; color: var(--rose); padding: 8px 10px; border-radius: 6px; border: 1px dashed #ff5d8f77; background: #ff5d8f0d; line-height: 1.5; }
-.vec-missed span { color: var(--text-3); font-size: 10.5px; }
+.vec-missed { font-size: 11.5px; color: var(--rose); padding: 8px 10px; border-radius: 6px; border: 1px dashed color-mix(in srgb, var(--rose) 47%, transparent); background: color-mix(in srgb, var(--rose) 5%, transparent); line-height: 1.5; }
+.vec-missed span { color: var(--text-3); font-size: 11px; }
 .vec-ivfinfo { font-size: 11px; color: var(--text-2); line-height: 1.5; }
 .vec-diamond { color: var(--text-2); }
 .vec-ladder { display: grid; gap: 4px; padding-bottom: 6px; border-bottom: 1px dashed var(--line-2); }
 .vec-rung { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line-2); transition: border-color .3s, background .3s, opacity .3s; }
 .vec-rung span { font-size: 11px; font-weight: 700; color: var(--text-2); }
-.vec-rung i { height: 4px; border-radius: 2px; background: #9fb0cc55; }
-.vec-rung em { font-style: normal; font-size: 10px; color: var(--text-3); }
-.vec-rung.is-on { border-color: var(--cyan); background: #12314a; }
+.vec-rung i { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text-2) 33%, transparent); }
+.vec-rung em { font-style: normal; font-size: 11px; color: var(--text-3); }
+.vec-rung.is-on { border-color: var(--cyan); background: color-mix(in srgb, var(--cyan) 15%, var(--ink-1)); }
 .vec-rung.is-on i { background: var(--cyan); }
 .vec-rung.is-past { opacity: .45; }
-.vec-ladder-n { font-size: 10px; color: var(--text-3); line-height: 1.5; }
+.vec-ladder-n { font-size: 11px; color: var(--text-3); line-height: 1.5; }
 
 @media (max-width: 900px) {
   .vec-space, .vec-text { grid-template-columns: 1fr; }
   .vec-side { display: none; }
-  .vec-text { grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+  .vec-text { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .vec-docs, .vec-inv { min-height: 0; }
+  .vec-docs-body, .vec-inv-body { min-height: 0; overflow: auto; scrollbar-width: thin; }
+  .vec-inv { display: flex; flex-direction: column; }
   .vec-docs-body { gap: 3px; padding: 8px; }
   .vec-doc { padding: 3px 8px; font-size: 12px; }
   .vec-inv-body { grid-template-columns: 1fr 1fr 1fr; padding: 8px; gap: 2px 4px; }
   .vec-post { padding: 1px 4px; gap: 4px; }
-  .vec-post-t { font-size: 10.5px; }
+  .vec-post-t { font-size: 11px; }
+  /* the map renders ~2.5px per unit here: labels 1.5× (label placement uses the same factor) */
+  .vec-pt text { font-size: 4.05px; }
+  .vec-glabel { font-size: 4.5px; }
+  .vec-q-t { font-size: 4.5px; }
+  .vec-axis { font-size: 4.5px; }
   .vec-post-t { min-width: 0; }
   .vec-and { position: static; margin: 8px; }
 }

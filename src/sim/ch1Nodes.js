@@ -20,6 +20,7 @@ const initial = () => ({
   packets: [],                 // { key, from, to (node id | null), status, ms }
   lat: { us: [], eu: [], asia: [] },
   recent: [],                  // last 30 statuses
+  marks: [],                   // failed requests, left at the users for a moment: { key, region, status }
   crashes: 0, survived: 0, blocked: 0, unknown: 0, euLocal: 0, outage: 0,
   term: [],
   busy: false,
@@ -58,6 +59,10 @@ export const useNodes = create((set, get) => ({
     const ms = status === 'ok' ? Math.round(rtt(region, node.region) * (0.9 + Math.random() * 0.25)) : null
     const key = pk++
     const anyDown = get().nodes.some((n) => !n.up)
+    if (status !== 'ok') {
+      set((s) => ({ marks: [...s.marks.slice(-17), { key, region, status }] }))
+      setTimeout(() => set((s) => ({ marks: s.marks.filter((m) => m.key !== key) })), 1800)
+    }
     set((s) => ({
       packets: [...s.packets.slice(-14), { key, from: region, to: node?.id ?? null, status, ms }],
       lat: status === 'ok' ? { ...s.lat, [region]: [...s.lat[region].slice(-7), ms] } : s.lat,
@@ -77,27 +82,33 @@ export const useNodes = create((set, get) => ({
     set((s) => ({ nodes: [...s.nodes, { id, region, up: true }] }))
     get().pushTerm(`launch a node in ${REGIONS[region].name}`, `${id} is up · nearby users are now sent to it`)
   },
+  /* a command that can't do anything yet: say so, change nothing, keep the button available */
+  notYet: (cmd, msg) => { get().pushTerm(cmd, `not yet: ${msg}`, 'hint'); return false },
+
   crash: (id) => {
-    if (!get().nodes.find((n) => n.id === id)?.up) return
+    if (!get().nodes.find((n) => n.id === id)?.up) return get().notYet(`crash ${id}`, `${id} is already down`)
     set((s) => ({ nodes: s.nodes.map((n) => (n.id === id ? { ...n, up: false } : n)), crashes: s.crashes + 1, survived: 0 }))
     const left = get().nodes.filter((n) => n.up).length
     get().pushTerm(`crash ${id}`, left ? `${id} down · ${left} node${left > 1 ? 's' : ''} still serving` : `${id} down · nothing left to serve requests`, 'warn')
   },
   restart: (id) => {
+    if (get().nodes.find((n) => n.id === id)?.up) return get().notYet(`restart ${id}`, `${id} is already running, so nothing was down`)
     set((s) => ({ nodes: s.nodes.map((n) => (n.id === id ? { ...n, up: true } : n)) }))
     get().pushTerm(`restart ${id}`, `${id} is back online`)
   },
   restartAll: () => {
+    const s0 = get()
+    if (!s0.cuts.length && s0.nodes.every((n) => n.up)) return get().notYet('repair cables, restart everything', 'every node is running and no cable is cut')
     set((s) => ({ nodes: s.nodes.map((n) => ({ ...n, up: true })), cuts: [] }))
     get().pushTerm('repair cables, restart everything', 'every node up · every cable working')
   },
   setResidency: (on) => {
     set({ residency: on })
-    get().pushTerm(on ? 'turn on EU residency rule' : 'turn off EU residency rule', on ? 'EU users\' data may only be stored and served inside the EU' : 'residency rule lifted', on ? 'warn' : 'ok')
+    get().pushTerm(on ? 'turn on EU residency rule' : 'turn off EU residency rule', on ? 'EU users\' data may only be stored and served inside the EU' : 'residency rule lifted')
   },
   cut: (a, b) => {
     const k = pair(a, b)
-    if (get().cuts.includes(k)) return
+    if (get().cuts.includes(k)) return get().notYet(`cut the cable ${REGIONS[a].name} ↔ ${REGIONS[b].name}`, 'that cable is already cut')
     set((s) => ({ cuts: [...s.cuts, k] }))
     get().pushTerm(`cut the cable ${REGIONS[a].name} ↔ ${REGIONS[b].name}`, 'messages between the two regions now vanish without a trace', 'warn')
   },

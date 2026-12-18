@@ -45,7 +45,7 @@ function Source() {
           )
         })}
         {lost && !recovered && (
-          <div className="ram-wiped"><div className="static" /><div className="ram-wiped-t">SOURCE LOST</div><div className="ram-wiped-s">can the copies bring it back?</div></div>
+          <div className="ram-wiped"><div className="static" /><div className="ram-wiped-t">Source lost</div><div className="ram-wiped-s">can the copies bring it back?</div></div>
         )}
         {lost && recovered && recovered.map((r) => (
           <motion.div key={r.id} className={`c1-src-row mono is-recovered ${r.price == null ? 'is-partial' : ''}`} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}>
@@ -92,12 +92,14 @@ function Badge({ which }) {
   return <span className={`c1-badge mono c1-badge-${st.replaceAll(' ', '-')}`}>{st}</span>
 }
 
-function Derived({ which, title, sub, children }) {
+function Derived({ which, title, sub, meet, children }) {
   const lost = useDerived((s) => s.lost[which])
   const op = useDerived((s) => s.op)
   const pulsing = useDerived((s) => s.pulses.some((p) => p.to === which))
+  const focus = useDerived((s) => s.focus === which)
+  const unmet = useDerived((s) => meet && !s.met.includes(which))
   return (
-    <div className={`panel c1-der ${lost ? 'is-lost' : ''} ${pulsing ? 'is-pulse' : ''} ${op?.type === 'rebuild' && op.which === which ? 'is-rebuild' : ''}`}>
+    <div className={`panel c1-der ${lost ? 'is-lost' : ''} ${pulsing ? 'is-pulse' : ''} ${op?.type === 'rebuild' && op.which === which ? 'is-rebuild' : ''} ${focus ? 'is-focus' : ''} ${unmet ? 'is-unmet' : ''}`}>
       <div className="panel-h c1-der-h">
         <span className="panel-t">{title}</span><span className="panel-sub">{sub}</span><Badge which={which} />
       </div>
@@ -159,17 +161,19 @@ function Meters() {
   )
 }
 
-export default function Ch1DerivedStage() {
+// show.only === 'source': the first step is about the original, so the copies step back.
+// show.meet: copies the learner hasn't looked at yet stay dimmed.
+export default function Ch1DerivedStage({ show = {} }) {
   const term = useDerived((s) => s.term)
   return (
     <div className="stage c1-root">
-      <div className="stage-top c1-der-top">
+      <div className={`stage-top c1-der-top ${show.only === 'source' ? 'is-only-source' : ''}`}>
         <Source />
         <Fan />
         <div className="c1-der-col">
-          <Derived which="cache" title="Cache" sub="derived · popular items only"><CacheBody /></Derived>
-          <Derived which="index" title="Search index" sub="derived · word → ids"><IndexBody /></Derived>
-          <Derived which="stats" title="Analytics" sub="derived · summary"><StatsBody /></Derived>
+          <Derived which="cache" title="Cache" sub="derived · popular items only" meet={show.meet}><CacheBody /></Derived>
+          <Derived which="index" title="Search index" sub="derived · word → ids" meet={show.meet}><IndexBody /></Derived>
+          <Derived which="stats" title="Analytics" sub="derived · summary" meet={show.meet}><StatsBody /></Derived>
         </div>
       </div>
       <div className="stage-bottom">

@@ -3,17 +3,23 @@
 import { useLSM } from '../sim/lsm'
 import LsmStage from '../stage/LsmStage'
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const put = (k, v) => ({ label: `put ${k} ${v}`, run: (db) => db.put(k, v), once: true })
 const get = (k) => ({ label: `get ${k}`, run: (db) => db.getKey(k) })
 const batch = (pairs, accent) => ({
   label: `put ${pairs.map(([k, v]) => `${k} ${v}`).join(', ')}`,
   once: true,
   accent,
-  run: async (db) => { for (const [k, v] of pairs) { await useLSM.getState().put(k, v); await sleep(420) } },
+  run: (db) => db.putMany(pairs),
 })
 
 const SST = { mode: 'sstable' }
+
+// the three batches the learner writes in "Fill it up" and "Keep writing"; a deep link into a later
+// step seeds them so the stage matches what the step talks about
+const B1 = [['banana', 12], ['fig', 7], ['apple', 30], ['cherry', 5]]
+const B2 = [['kiwi', 9], ['apple', 28], ['grape', 14], ['lemon', 3]]
+const B3 = [['mango', 21], ['fig', 0], ['plum', 6], ['banana', 15]]
+const seed = (...bs) => (db) => db.seedSegments(bs)
 const LSM = { mode: 'lsm' }
 
 export const lsmTree = {
@@ -58,11 +64,11 @@ export const lsmTree = {
       kind: 'choice',
       eyebrow: 'The catch',
       title: 'Now try writing to it',
-      body: `A new key, \`banana2\`, arrives. It belongs between \`banana\` and \`cherry\`. How do we get it into a sorted file?`,
+      body: `A new key, \`blueberry\`, arrives. It belongs between \`banana\` and \`cherry\`. How do we get it into a sorted file?`,
       stage: SST,
       options: [
         { t: 'Append it to the end, like before', why: 'Then the file is no longer sorted, and the sparse index starts lying.' },
-        { t: 'Rewrite the whole file with banana2 slotted in', why: 'It would work, but imagine rewriting gigabytes for every single write. Far too slow.' },
+        { t: 'Rewrite the whole file with blueberry slotted in', why: 'It would work, but imagine rewriting gigabytes for every single write. Far too slow.' },
         { t: 'Hold new writes in memory for now', ok: true },
       ],
       explain: `Exactly. Sorting is cheap **in memory**, so let RAM absorb the writes. When enough pile up, write them out in one go as a fresh sorted file. Let's build that.`,
@@ -91,7 +97,8 @@ export const lsmTree = {
       title: 'Keep writing',
       body: `Two more batches. Notice that three fruits get **new values**: \`apple\` (28), \`fig\` (0, sold out) and \`banana\` (15).\n\nOld segments are immutable, so the old values aren't touched. The new ones simply land in newer files.\n\nAlso watch the write-ahead log empty after each flush. Those writes are safe in an SSTable now, so the log no longer needs them.`,
       stage: LSM,
-      actions: [batch([['kiwi', 9], ['apple', 28], ['grape', 14], ['lemon', 3]]), batch([['mango', 21], ['fig', 0], ['plum', 6], ['banana', 15]])],
+      enter: seed(B1),
+      actions: [batch(B2), batch(B3)],
       goal: (s) => s.segs.length >= 3 && !s.busy,
       goalText: 'Write both batches (3 segments on disk)',
     },
@@ -101,9 +108,10 @@ export const lsmTree = {
       title: 'Where does a read look?',
       body: `\`apple\` now exists twice on disk: **30** in segment #1 and **28** in #2. A read for apple must return 28. In what order should it search?`,
       stage: LSM,
+      enter: seed(B1, B2, B3),
       options: [
+        { t: 'Memtable, then newest to oldest; stop at a hit', ok: true },
         { t: 'Oldest segment first, since that\'s where data starts', why: 'It would find 30 in #1 and stop. That\'s the stale value.' },
-        { t: 'Memtable first, then segments from newest to oldest, stopping at the first hit', ok: true },
         { t: 'Read every segment and keep the biggest value', why: 'Bigger isn\'t newer. Only position in time decides which value wins.' },
       ],
       explain: `Newest first, stop at the first match. The newest copy of a key always shadows the older ones, so we never need to look further.`,
@@ -112,8 +120,9 @@ export const lsmTree = {
       kind: 'do',
       eyebrow: 'Reading',
       title: 'Follow the search',
-      body: `Try all three and watch the **"last read checked"** meter:\n\n**apple** is found after a couple of places.\n**cherry** has to go all the way to the oldest file.\n**olive** doesn't exist. It checks every single place too, and comes back empty-handed: all the cost of the deepest read, and no answer.`,
+      body: `Run all three and watch the **"last read checked"** meter. Which one costs the most, and why?\n\n(\`olive\` has never been written.)`,
       stage: LSM,
+      enter: seed(B1, B2, B3),
       actions: [get('apple'), get('cherry'), get('olive')],
       goal: (s) => s.lastRead && s.lastRead.where == null,
       goalText: 'Look up a key that doesn\'t exist',
@@ -124,8 +133,19 @@ export const lsmTree = {
       title: 'Crash with unflushed writes',
       body: `The memtable lives in RAM, so it disappears in a crash. That's what the **write-ahead log** is for: every write was appended there *first*, on disk. It's the append-only log from lesson 4.1, doing a new job.\n\nWrite two fruits (not enough to flush), then kill the process.`,
       stage: LSM,
-      actions: [put('peach', 4), put('olive', 11), { label: 'kill -9 && restart', run: (db) => db.crash(), once: true, accent: 'rose' }],
-      goal: (s) => s.crashes > 0 && s.mem.some((e) => e.key === 'peach') && !s.busy,
+      enter: seed(B1, B2, B3),
+      actions: [put('peach', 4), put('olive', 11), {
+        label: 'kill -9 && restart', once: true, accent: 'rose',
+        // Killing with nothing unflushed would prove nothing: refuse (and stay available) until both writes are in.
+        run: (db) => {
+          if (!['peach', 'olive'].every((k) => db.mem.some((e) => e.key === k))) {
+            db.pushTerm('kill -9 && restart', 'not yet: write peach and olive first, so the memtable has something to lose', 'hint')
+            return false
+          }
+          return db.crash()
+        },
+      }],
+      goal: (s) => s.crashes > 0 && s.lastReplay >= 2 && !s.busy,
       goalText: 'Write peach and olive, then crash and recover',
     },
     {
@@ -134,6 +154,7 @@ export const lsmTree = {
       title: 'Too many files, too much junk',
       body: `Two problems are piling up:\n\n**Reads slow down** as segments multiply, because a miss checks every one.\n**Space is wasted.** Look at the **stale copies** meter: old apples, figs and bananas that no read will ever return.\n\nThe fix is a background **merge**. Because every segment is sorted, merging them is like merging sorted piles of cards: look at the front of every file, always take the smallest key, and when a key appears more than once keep only the **newest**.`,
       stage: LSM,
+      enter: seed(B1, B2, B3),
     },
     {
       kind: 'do',
@@ -141,6 +162,7 @@ export const lsmTree = {
       title: 'Compact the segments',
       body: `Watch the front of each file (the key currently being compared glows). Winners fly into the merged segment. Stale copies get struck out in red and vanish.\n\nThe old segments keep serving reads until the merge finishes. Then they're swapped out in one step.`,
       stage: LSM,
+      enter: seed(B1, B2, B3),
       actions: [{ label: 'compact', run: (db) => db.compact(), once: true, accent: 'violet' }],
       goal: (s) => s.compactions >= 1 && !s.busy,
       goalText: 'Merge all segments into one',
@@ -154,7 +176,11 @@ export const lsmTree = {
       actions: [
         { label: 'delete kiwi', run: (db) => db.del('kiwi'), once: true, accent: 'rose' },
         get('kiwi'),
-        { label: 'flush memtable', run: (db) => db.flush(), once: true, accent: 'amber' },
+        {
+          label: 'flush memtable', accent: 'amber',
+          // an empty memtable has nothing to flush: say so and keep the button
+          run: (db) => (db.mem.length ? db.flush() : (db.pushTerm('flush memtable', 'not yet: the memtable is empty. Delete kiwi first.', 'hint'), false)),
+        },
         { label: 'compact', run: (db) => db.compact(), accent: 'violet' },
       ],
       goal: (s) => s.compactions >= 2 && !s.busy && !s.segs.some((sg) => sg.entries.some((e) => e.key === 'kiwi')) && !s.mem.some((e) => e.key === 'kiwi'),
@@ -168,8 +194,8 @@ export const lsmTree = {
       stage: LSM,
       options: [
         { t: 'The data is stored as a tree of pages on disk', why: 'You never saw a page tree. Nothing on disk was ever modified, only written whole. (A page tree is the B-tree, coming up next.)' },
-        { t: 'Disk is only ever appended to, and sorted files are merged in the background', ok: true },
-        { t: 'It was invented for storing application log messages', why: 'It stores any keys and values. "Log" refers to how it writes, not what it stores.' },
+        { t: 'Files are written whole, then merged in the background', ok: true },
+        { t: 'It was invented for storing the log messages that applications print', why: 'It stores any keys and values. "Log" refers to how it writes, not what it stores.' },
       ],
       explain: `**Log-structured**: files are only written whole and never edited, like the log from lesson 4.1. **Merge**: compaction. The "tree" is the cascade of ever-larger merged files. Google's Bigtable gave us the words *memtable* and *SSTable*, and the design runs inside **RocksDB, Cassandra and HBase** today. Its superpower is turning random writes into big sequential ones.`,
     },

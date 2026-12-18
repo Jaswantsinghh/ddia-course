@@ -58,11 +58,14 @@ const initial = () => {
 }
 
 let gen = 0
+export const LAG_MS = 700 // how long the views trail the log after each event
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 export const useEvents = create((set, get) => ({
   ...initial(),
   reset: () => { gen++; set(initial()) },
+  // a new step starts with an empty write-side line, so its own command is the one shown
+  settle: () => { if (!get().busy) set({ lastCmd: null }) },
   pushTerm: (cmd, out, tone = 'ok') => set((s) => ({ term: [...s.term.slice(-5), { id: Math.random(), cmd, out, tone }] })),
 
   // Write side: check the command against the current view, then append an event (or refuse).
@@ -98,7 +101,7 @@ export const useEvents = create((set, get) => ({
     setTimeout(() => {
       if (my !== gen) return
       set((x) => ({ view: applyDock(x.view, ev), rides: x.rides ? applyRides(x.rides, ev) : null, busy: false, lagging: null }))
-    }, 450)
+    }, LAG_MS)
     return true
   },
 
@@ -109,7 +112,9 @@ export const useEvents = create((set, get) => ({
     const my = ++gen
     let events = s.log
     if (order === 'shuffled') events = swapPairs(s.log)
-    set({ busy: true, replaying: { view: which, at: 0 }, replayed: 0 })
+    // during a wrong-order replay the log panel shows the order actually applied
+    const applied = order === 'shuffled' ? events.map((e) => ({ n: e.n, moved: !!e.moved })) : null
+    set({ busy: true, replaying: { view: which, at: 0, deleted: which === 'docks', applied }, replayed: 0 })
     if (which === 'docks') set({ view: emptyDocks() })
     else set({ rides: {} })
     get().pushTerm(
@@ -117,11 +122,13 @@ export const useEvents = create((set, get) => ({
       `reading ${events.length} events from #1`,
       order === 'shuffled' ? 'warn' : 'ok',
     )
+    // let the empty view be seen before it refills
+    if (which === 'docks') { await wait(600); if (my !== gen) return }
     for (const e of events) {
       await wait(events.length > 12 ? 150 : 220)
       if (my !== gen) return
       set((x) => ({
-        replaying: { view: which, at: e.n },
+        replaying: { view: which, at: e.n, applied },
         replayed: x.replayed + 1,
         ...(which === 'docks' ? { view: applyDock(x.view, e) } : { rides: applyRides(x.rides, e) }),
       }))

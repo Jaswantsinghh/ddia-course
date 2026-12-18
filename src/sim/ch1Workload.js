@@ -33,6 +33,8 @@ const initial = () => ({
   slow: 0,            // user requests slower than 60 ms since reset
   newOrders: 0,
   staleReports: 0,
+  scanPeak: 0,        // slowest customer request while the current report runs
+  runs: {},           // runs[where] = { secs, peak, trace }: the last report on each system, kept for comparison
 })
 
 let gen = 0
@@ -42,6 +44,8 @@ export const useWork = create((set, get) => ({
   ...initial(),
 
   reset: () => set(initial()),
+  /* a command that needs something done first: say so, change nothing, keep the button available */
+  notYet: (cmd, msg) => { get().pushTerm(cmd, `not yet: ${msg}`, 'hint'); return false },
   pushTerm: (cmd, out, tone = 'ok') => set((s) => ({ term: [...s.term.slice(-5), { id: Math.random(), cmd, out, tone }] })),
 
   /* background user traffic — started/stopped by the Stage */
@@ -70,8 +74,12 @@ export const useWork = create((set, get) => ({
   touch: (id, kind, who = -1, manual = true) => {
     const ms = get().latencyNow()
     const key = hotKey++
-    set((s) => ({ hot: [...s.hot.slice(-5), { key, id, kind, who, manual }], lat: [...s.lat.slice(1), ms], slow: s.slow + (ms > 60 ? 1 : 0) }))
-    setTimeout(() => set((s) => ({ hot: s.hot.filter((h) => h.key !== key) })), 650)
+    set((s) => ({
+      hot: [...s.hot.slice(-5), { key, id, kind, who, manual }], lat: [...s.lat.slice(1), ms], slow: s.slow + (ms > 60 ? 1 : 0),
+      scanPeak: s.scan ? Math.max(s.scanPeak, ms) : s.scanPeak,
+    }))
+    // The learner's own request stays lit long enough to find among the shoppers' traffic.
+    setTimeout(() => set((s) => ({ hot: s.hot.filter((h) => h.key !== key) })), manual ? 1200 : 650)
     return ms
   },
 
@@ -98,8 +106,8 @@ export const useWork = create((set, get) => ({
   report: async (where) => {
     const s0 = get()
     if (s0.busy) return
-    if (where === 'wh' && !s0.wh) return get().pushTerm('report --on warehouse', 'no warehouse yet: run the ETL first', 'warn')
-    set({ busy: true })
+    if (where === 'wh' && !s0.wh) { get().pushTerm('report --on warehouse', 'not yet: run the ETL first to build the warehouse', 'hint'); return false }
+    set({ busy: true, scanPeak: 0 })
     const rows = where === 'wh' ? s0.wh.rows : s0.rows
     const sums = Object.fromEntries(STORES.map((st) => [st, 0]))
     const step = where === 'wh' ? 32 : 95
@@ -113,6 +121,7 @@ export const useWork = create((set, get) => ({
     set((s) => ({
       scan: null, busy: false,
       result: { where, sums, secs, version: where === 'wh' ? s0.wh.version : s.version, stale },
+      runs: { ...s.runs, [where]: { secs, peak: s.scanPeak, trace: s.lat.slice() } },
       analystRuns: s.analystRuns + (where === 'oltp' ? 1 : 0),
       whQueries: s.whQueries + (where === 'wh' ? 1 : 0),
       staleReports: s.staleReports + (stale ? 1 : 0),
@@ -120,7 +129,7 @@ export const useWork = create((set, get) => ({
     const total = Object.values(sums).reduce((a, b) => a + b, 0)
     get().pushTerm(
       `SELECT store, SUM(amount) FROM orders GROUP BY store${where === 'wh' ? '  -- warehouse' : ''}`,
-      `${rows.length} rows scanned · total $${total.toLocaleString()}${stale ? '  ← missing the newest orders' : ''}`,
+      `${rows.length} rows scanned · total $${total.toLocaleString()}${where === 'oltp' ? ` · customers waited up to ${get().runs.oltp.peak} ms` : ''}${stale ? '  ← missing the newest orders' : ''}`,
       where === 'oltp' || stale ? 'warn' : 'ok',
     )
   },

@@ -14,7 +14,10 @@ const BULLET = /^- /
 const NUMBER = /^\d+\. /
 export function Rich({ text }) {
   const inline = (s, key) =>
-    s.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g).map((p, i) => {
+    s.split(/(\[[^\]]+\]\(https:\/\/[^)\s]+\)|\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g).map((p, i) => {
+      // [text](https://…) — only https links, always opened in a new tab.
+      const link = p.match(/^\[([^\]]+)\]\((https:\/\/[^)\s]+)\)$/)
+      if (link) return <a key={key + i} href={link[2]} target="_blank" rel="noopener noreferrer">{link[1]}</a>
       if (p.startsWith('**')) return <strong key={key + i}>{p.slice(2, -2)}</strong>
       if (p.startsWith('`')) return <code key={key + i}>{p.slice(1, -1)}</code>
       if (p.startsWith('*') && p.length > 2) return <em key={key + i}>{p.slice(1, -1)}</em>
@@ -83,6 +86,9 @@ export default function Lesson({ lesson, onExit, onNext, nextTitle }) {
   const [entered, setEntered] = useState(-1)   // the step whose enter() has run
   const [metStep, setMetStep] = useState(-1)   // the step whose goal has been met (stays met)
   const step = lesson.steps[idx]
+  // The stage also learns when the current quiz has been answered correctly (show.revealed),
+  // so a stage can hide evidence until then.
+  const stageShow = useMemo(() => ({ ...(step.stage || {}), revealed: step.kind === 'choice' && verdict === 'right' }), [step, verdict])
   const sideRef = useRef(null)
   const primaryRef = useRef(null)
   const feedbackRef = useRef(null)
@@ -207,7 +213,7 @@ export default function Lesson({ lesson, onExit, onNext, nextTitle }) {
 
       <main className="lesson-main">
         <section className="lesson-stage">
-          <Stage show={step.stage || {}} />
+          <Stage show={stageShow} />
         </section>
 
         <aside className="lesson-side" ref={sideRef}>
@@ -222,7 +228,7 @@ export default function Lesson({ lesson, onExit, onNext, nextTitle }) {
               {step.kind === 'done' ? (
                 <div className="done">
                   <Burst />
-                  <div className="done-badge mono">LESSON {lesson.num} · COMPLETE</div>
+                  <div className="done-badge mono">Lesson {lesson.num} · complete</div>
                   <h2 className="card-title" tabIndex={-1} ref={titleRef}>{step.title}</h2>
                   <div className="card-body"><Rich text={step.body} /></div>
                   <ul className="recap">
@@ -255,7 +261,10 @@ export default function Lesson({ lesson, onExit, onNext, nextTitle }) {
                   {step.kind === 'do' && (
                     <div className="actions">
                       {step.actions.map((a, i) => {
-                        const off = db.busy || (a.once && used[i])
+                        // hidden / disabled may be booleans or functions of the sim state.
+                        const flag = (v) => (typeof v === 'function' ? v(db) : !!v)
+                        if (flag(a.hidden)) return null
+                        const off = db.busy || (a.once && used[i]) || flag(a.disabled)
                         return (
                           <motion.button
                             key={i}
@@ -276,7 +285,12 @@ export default function Lesson({ lesson, onExit, onNext, nextTitle }) {
                   {step.kind === 'do' && step.goalText && (
                     <div className={`goal ${goalMet ? 'is-met' : ''}`} aria-live="polite">
                       <span className="goal-box">{goalMet ? '✓' : ''}</span>
-                      {step.goalText}
+                      {(() => {
+                        // goalText / doneText may be strings or functions of the sim state;
+                        // doneText (the result) replaces goalText only once the goal is met.
+                        const t = goalMet && step.doneText ? step.doneText : step.goalText
+                        return typeof t === 'function' ? t(db) : t
+                      })()}
                     </div>
                   )}
 
@@ -316,7 +330,7 @@ export default function Lesson({ lesson, onExit, onNext, nextTitle }) {
                         onAnimationComplete={revealFeedback}
                       >
                         <div className="fb-in">
-                          <div className="fb-h mono">{verdict === 'right' ? '✓ CORRECT' : '✕ NOT QUITE'}</div>
+                          <div className="fb-h mono">{verdict === 'right' ? '✓ Correct' : '✕ Not quite'}</div>
                           <Rich text={verdict === 'right' ? step.explain : step.options[pick].why} />
                         </div>
                       </motion.div>

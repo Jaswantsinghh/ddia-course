@@ -20,6 +20,7 @@ The team already follows these; don't re-raise them as new findings, but do flag
 - Meters show "—" until the first event. No filler (ghost grids, fake data, skeletons) and no pill clutter. Labelled axes. No dead space.
 - Every term defined where it first appears; text numbers match meters; quiz answers are never the longest option; command buttons never give away an answer.
 - Titles are "Term: hook"; done headlines start "You …".
+- Owner-adopted rules (2026-12-18): anything that reveals a result (card text, shell lines, labels) appears only after the learner acts; "not yet: do X first" hints use the neutral `--warn` style, never amber; button accents describe the action chosen, never the outcome; search matches are cyan, so amber means only disk and writes. Chapter finales may use the done title "Chapter N, taken apart." (brand rule). Long lessons are split rather than cut. The blueprint background animates on the home page only.
 - All content is original; never suggest copying the book's figures or examples.
 
 ## How you review

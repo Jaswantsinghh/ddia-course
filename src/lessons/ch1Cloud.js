@@ -1,9 +1,10 @@
 // Lesson 1.3: cloud services vs self-hosting, and cloud-native storage/compute separation.
 // Original explanations; concepts follow DDIA (2nd ed.) Chapter 1, "Cloud Versus Self-Hosting".
-import { useCloud, SPECTRUM } from '../sim/ch1Cloud'
+import { useCloud } from '../sim/ch1Cloud'
 import Ch1CloudStage from '../stage/Ch1CloudStage'
 
 const SPEC = { mode: 'spectrum' }
+const PICK = { mode: 'spectrum', pick: true }   // the five stops on the stage are buttons
 const COST = { mode: 'cost' }
 const DIS = { mode: 'disagg' }
 
@@ -29,9 +30,9 @@ export const cloudVsSelf = {
       kind: 'do',
       eyebrow: 'The spectrum',
       title: 'Walk the spectrum',
-      body: `Click through the options. Watch layers switch from **you** to **vendor**, and watch *your team's share* shrink.\n\nA **VM** (virtual machine) is a slice of someone else's computer that you rent. Notice what changes between **your own servers** and a **cloud VM**: only the hardware. You still install updates, take backups and add capacity yourself.`,
-      stage: SPEC,
-      actions: SPECTRUM.map((p, i) => ({ label: `${i + 1}. ${p.name}`, run: (db) => db.pick(i) })),
+      body: `Click the points on the spectrum, on the left. Watch layers switch from **you** to **vendor**, and watch *your team's share* shrink.\n\nA **VM** (virtual machine) is a slice of someone else's computer that you rent. Notice what changes between **your own servers** and a **cloud VM**: only the hardware. You still install updates, take backups and add capacity yourself.`,
+      stage: PICK,
+      actions: [],
       goal: (s) => s.visited.length >= 4,
       goalText: 'Try at least four points',
     },
@@ -52,7 +53,7 @@ export const cloudVsSelf = {
       kind: 'info',
       eyebrow: 'Money',
       title: 'Is the cloud cheaper?',
-      body: `It depends on the **shape of your traffic**.\n\n**Capacity** is how much traffic your servers can handle at once. A **server-hour** is one server running for one hour: the unit you pay for.\n\nIf you own servers, you have to buy enough for your **busiest hour**, then pay for them all day. Cloud capacity can **follow the traffic** up and down, but each server-hour costs more (here, $1.90 against $1.00).\n\nOn the chart, the filled shape is the traffic, which is what the cloud bills you for. The dashed line is the servers you'd own. The red hatching is capacity you **paid for but didn't use**.`,
+      body: `It depends on the **shape of your traffic**.\n\n**Capacity** is how much traffic your servers can handle at once. A **server-hour** is one server running for one hour: the unit you pay for.\n\nIf you own servers, you have to buy enough for your **busiest hour**, then pay for them all day. Cloud capacity can **follow the traffic** up and down, but each server-hour costs more (here, $1.90 against $1.00).`,
       stage: COST,
     },
     {
@@ -61,7 +62,7 @@ export const cloudVsSelf = {
       title: 'A steady day',
       body: `First, a mature app whose traffic barely changes from hour to hour. Run the day and watch the two bills.`,
       stage: COST,
-      actions: [{ label: 'simulate a steady day', run: (db) => db.runDay('steady'), accent: 'amber' }],
+      actions: [{ label: 'simulate a steady day', run: (db) => db.runDay('steady') }],
       goal: (s) => s.results.steady?.done,
       goalText: 'Run the steady day',
     },
@@ -72,7 +73,7 @@ export const cloudVsSelf = {
       body: `Now an analytics system. It sits almost idle, then an analyst runs a huge query and needs ten machines **right now**, for an hour.\n\nRun it. Then try the daytime-peak day too, and compare all three in the table.`,
       stage: COST,
       actions: [
-        { label: 'simulate analytics bursts', run: (db) => db.runDay('bursty'), accent: 'amber' },
+        { label: 'simulate analytics bursts', run: (db) => db.runDay('bursty') },
         { label: 'simulate a daytime peak', run: (db) => db.runDay('daily') },
       ],
       goal: (s) => s.results.bursty?.done,
@@ -120,7 +121,7 @@ export const cloudVsSelf = {
       actions: [
         { label: 'crash the classic server', run: (db) => db.crashTrad(), once: true, accent: 'rose' },
         { label: 'crash a compute node', run: (db) => db.crashNode(), once: true, accent: 'rose' },
-        { label: 'scale compute → 4', run: (db) => db.scale(4), accent: 'amber' },
+        { label: 'scale compute → 4', run: (db) => db.scale(4) },
         { label: 'scale compute → 1', run: (db) => db.scale(1) },
       ],
       goal: (s) => s.trad.crashes >= 1 && s.cnCrashes >= 1 && s.scaledMax >= 4 && s.nodes.length === 1 && !s.busy,

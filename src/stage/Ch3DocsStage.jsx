@@ -18,12 +18,26 @@ function useHl(key) {
 
 function Row({ k, children }) {
   const h = useHl(`tables:${k}`)
-  return <div className={`c3-row ${h ? 'is-' + h : ''}`}>{children}</div>
+  const n = useDocs((s) => s.ord[`tables:${k}`])
+  return <div className={`c3-row ${h ? 'is-' + h : ''}`}>{children}{n && <i className="c3-ord mono" aria-label={`read ${n}`}>{n}</i>}</div>
 }
 
 function JoinChip({ r, i }) {
   const h = useHl(`tables:ri:${r}:${i}`)
-  return <span className={`c3-pair ${h ? 'is-' + h : ''}`}>{REC_NO[r]}·{ING_NO[i]}</span>
+  const n = useDocs((s) => s.ord[`tables:ri:${r}:${i}`])
+  return <span className={`c3-pair ${h ? 'is-' + h : ''}`}>{REC_NO[r]}·{ING_NO[i]}{n && <i className="c3-ord mono">{n}</i>}</span>
+}
+
+// The index the tables side uses for "which recipes use X?": ingredient → recipe ids.
+function IndexPanel() {
+  const index = useDocs((s) => s.index)
+  if (!index) return null
+  return (
+    <div className="c3-idx mono">
+      <span className="c3-tbl-h">index on ingredient</span>
+      <span className="c3-idx-e is-read">{index.ing} → recipes {index.recipes.join(', ')}</span>
+    </div>
+  )
 }
 
 function Tables() {
@@ -42,21 +56,22 @@ function Tables() {
             <Row key={r.id} k={`recipes:${r.id}`}><span>{REC_NO[r.id]}</span><span>{r.title}</span><span>{COOK_NO[r.cook]}</span></Row>
           ))}
         </div>
-        <div className="c3-tbl-col">
-          <div className="c3-tbl">
-            <div className="c3-tbl-h mono">ingredients</div>
-            <div className="c3-tbl-c mono"><span>id</span><span>name</span></div>
-            {ING_IDS.map((i) => (
-              <Row key={i} k={`ing:${i}`}><span>{ING_NO[i]}</span><span>{ingName[i]}</span></Row>
-            ))}
-          </div>
-          <div className="c3-tbl">
-            <div className="c3-tbl-h mono">cooks</div>
+        <div className="c3-tbl c3-tbl-col">
+          <div className="c3-tbl-h mono">ingredients</div>
+          <div className="c3-tbl-c mono"><span>id</span><span>name</span></div>
+          {ING_IDS.map((i) => (
+            <Row key={i} k={`ing:${i}`}><span>{ING_NO[i]}</span><span>{ingName[i]}</span></Row>
+          ))}
+        </div>
+        <div className="c3-tbl c3-tbl-cooks">
+          <div className="c3-tbl-h mono">cooks <small>id · name</small></div>
+          <div className="c3-cooks">
             {Object.entries(COOKS).map(([id, n]) => (
               <Row key={id} k={`cooks:${id}`}><span>{COOK_NO[id]}</span><span>{n}</span></Row>
             ))}
           </div>
         </div>
+        <IndexPanel />
         <div className="c3-tbl c3-tbl-join">
           <div className="c3-tbl-h mono">recipe_ingredients <small>recipe id · ingredient id</small></div>
           <div className="c3-pairs mono">
@@ -77,7 +92,7 @@ function Doc({ r }) {
       <div className="c3-doc-l">cook: "{d.cook}"</div>
       <div className="c3-doc-l c3-doc-ing">ingredients: [{d.ing.map((i, k) => (
         <span key={k} className={i !== r.ing[k] ? 'is-changed' : ''}>"{i}"{k < d.ing.length - 1 ? ', ' : ''}</span>
-      ))}]</div>
+      ))}] <span className="c3-doc-end">{'}'}</span></div>
     </div>
   )
 }
@@ -102,9 +117,34 @@ function Documents() {
   )
 }
 
+// The third meter scales the last job up to a real site.
+function AtScale({ last }) {
+  const what = last?.what || ''
+  if (what.startsWith('rename')) return (
+    <div className="meter is-cost">
+      <div className="meter-l">The same rename at {fmt(SCALE)} recipes</div>
+      <div className="meter-n">{fmt(Math.round(SCALE * GARLIC_SHARE))} <small>docs</small></div>
+      <div className="meter-s">rewritten as documents · still 1 row as tables</div>
+    </div>
+  )
+  if (what.startsWith('find')) return (
+    <div className="meter is-cost">
+      <div className="meter-l">The same search at {fmt(SCALE)} recipes</div>
+      <div className="meter-n">{fmt(SCALE)} <small>docs</small></div>
+      <div className="meter-s">opened as documents · tables still read 7 rows</div>
+    </div>
+  )
+  return (
+    <div className="meter">
+      <div className="meter-l">The same job at {fmt(SCALE)} recipes</div>
+      <div className="meter-n">{last ? <>1 <small>doc</small></> : '—'}</div>
+      <div className="meter-s">{last ? 'one page costs the same at any size' : 'nothing run yet'}</div>
+    </div>
+  )
+}
+
 function Meters() {
   const last = useDocs((s) => s.last)
-  const renamed = useDocs((s) => s.renamed)
   const t = last?.tables, d = last?.docs
   // reads: the cheaper side is cyan (a fast read), the dearer side rose. writes: cheaper side stays
   // neutral (cyan means reads), dearer side rose.
@@ -121,11 +161,7 @@ function Meters() {
         <div className="meter-n">{d ? d.n : '—'}</div>
         <div className="meter-s">{d ? d.note : 'nothing run yet'}</div>
       </div>
-      <div className={`meter ${renamed ? 'is-cost' : ''}`}>
-        <div className="meter-l">The same rename at {fmt(SCALE)} recipes</div>
-        <div className="meter-n">{renamed ? <>{fmt(Math.round(SCALE * GARLIC_SHARE))} <small>docs</small></> : '—'}</div>
-        <div className="meter-s">{renamed ? 'rewritten as documents · still 1 row as tables' : 'try the rename'}</div>
-      </div>
+      <AtScale last={last} />
     </div>
   )
 }

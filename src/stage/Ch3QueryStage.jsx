@@ -37,6 +37,22 @@ function Blocks({ which }) {
   )
 }
 
+// The index the database built on city: each city points at the blocks holding its rows. During an
+// indexed run its entries light first, then the blocks they point at.
+function IndexBox() {
+  const lit = useQuery((s) => s.ixLit)
+  return (
+    <div className="c3-ix mono">
+      <span className="c3-ix-h">index on city</span>
+      <span className="c3-ix-e">
+        <b>Lisbon →</b>
+        {LISBON.map((c) => <i key={c} className={lit ? 'is-lit' : ''} title={`block ${c + 1}`}>{c + 1}</i>)}
+      </span>
+      <span className="c3-ix-more">(blocks) · Porto → …  Madrid → …</span>
+    </div>
+  )
+}
+
 function Lane({ which }) {
   const lane = useQuery((s) => s.lanes[which])
   const rows = useQuery((s) => s.rows)
@@ -54,6 +70,7 @@ function Lane({ which }) {
         <span>{isLoop ? 'method' : 'plan chosen by the database'}</span>
         <b>{plan}</b>
       </div>
+      {!isLoop && index && <IndexBox />}
       <Blocks which={which} />
       <div className="c3-lane-f mono">
         <span>orders table · {fmt(rows)} rows · each block ≈ {fmt(rows / CELLS)} rows</span>
@@ -75,14 +92,16 @@ function Frame() {
         <div className="c3-rrows mono">
           {RATINGS.map(([u, f, r], i) => (
             <div key={i} className={`c3-rrow ${i < filled ? 'is-moved' : ''}`}>
-              <span>{u}</span><span>{f}</span><span>{r} ★</span>
+              <span>{u}</span><span>{f}</span>
+              {/* the rating itself travels to its matrix cell (shared layoutId) */}
+              {i < filled ? <span /> : <motion.span layoutId={`rating-${i}`}>{r} ★</motion.span>}
             </div>
           ))}
         </div>
       </div>
       <div className="panel c3-matrix">
         <div className="panel-h"><span className="panel-t">The same data, as a matrix</span><span className="panel-sub">one row per person, one column per film</span></div>
-        {!matrix && <div className="c3-empty"><code>$ pivot ratings</code> Each rating moves to the cell where its person and film meet.</div>}
+        {!matrix && <div className="c3-empty">Each rating moves to the cell where its person and film meet.</div>}
         {matrix && (
           <div className="c3-grid mono" style={{ gridTemplateColumns: `92px repeat(${FILMS.length}, 1fr)` }}>
             <span className="c3-gh c3-corner">person \ film</span>
@@ -93,11 +112,12 @@ function Frame() {
                 {FILMS.map((f) => {
                   const hit = at(u, f)
                   const landing = hit && filled < RATINGS.length && hit === shown[shown.length - 1]
+                  const gap = !hit && filled === RATINGS.length
                   return (
-                    <motion.span key={f} className={`c3-gc ${hit ? 'is-on' : filled === RATINGS.length ? 'is-gap' : ''} ${landing ? 'is-now' : ''}`}
-                      initial={false} animate={{ scale: hit ? [0.6, 1] : 1 }}>
-                      {hit ? `${hit[2]} ★` : filled === RATINGS.length ? '·' : ''}
-                    </motion.span>
+                    <span key={f} className={`c3-gc ${hit ? 'is-on' : gap ? 'is-gap' : ''} ${landing ? 'is-now' : ''}`}
+                      aria-label={hit ? `${u}, ${f}: ${hit[2]} stars` : gap ? `${u}, ${f}: no rating` : undefined}>
+                      {hit ? <motion.span layoutId={`rating-${RATINGS.indexOf(hit)}`} transition={{ type: 'spring', stiffness: 260, damping: 28 }}>{hit[2]} ★</motion.span> : gap ? '—' : ''}
+                    </span>
                   )
                 })}
               </div>
@@ -130,7 +150,7 @@ function Meters({ view }) {
     <div className="meters">
       <div className="meter">
         <div className="meter-l">Your loop: rows checked</div>
-        <div className="meter-n">{loop ? fmt(loop.rows) : '—'}</div>
+        <div className={`meter-n ${loop?.rows >= 1e6 ? 'c3-meter-long' : ''}`}>{loop ? fmt(loop.rows) : '—'}</div>
         <div className="meter-s">{loop ? `${fmt(loop.ms)} ms` : 'not run yet'}</div>
       </div>
       <div className={`meter ${query && index ? 'is-fast' : ''}`}>

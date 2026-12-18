@@ -1,4 +1,4 @@
-// Stage for lesson 4.6: one fact table, seen as rows on disk, as column files, as bitmaps,
+// Stage for lesson 4.7: one fact table, seen as rows on disk, as column files, as bitmaps,
 // sorted into runs, buffered for writes, ANDed in lanes, and rolled up into a cube.
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -9,7 +9,7 @@ import './Stage.css'
 import './ColumnStage.css'
 
 const spring = { type: 'spring', stiffness: 240, damping: 28 }
-// values are neutral: colour is reserved for meaning (cyan read, amber disk/match, violet RAM, rose cost, mint correct)
+// values are neutral: colour is reserved for meaning (cyan reads and matches, amber disk/writes, violet RAM, rose cost, mint correct)
 const N = 'var(--text-2)'
 const TINT = { date: N, product: N, store: N, qty: N, price: N }
 const fmtV = (c, v) => (c === 'price' ? `$${v.toFixed(2)}` : v)
@@ -26,7 +26,7 @@ function RowFile({ compact = false }) {
       <div className="panel-h">
         <span className="chip chip-amber">DISK</span><span className="panel-t mono">sales.rows</span>
         <span className="panel-sub">row-oriented · each row stored end to end</span>
-        {scan && !scan.type.endsWith('Done') && <span className="scanning">reading<b>…</b></span>}
+        {scan && !scan.type.endsWith('Done') && <span className="scanning ch4-live">reading<b>…</b></span>}
       </div>
       <div className="col-strips">
         {rows.map((r, i) => {
@@ -76,6 +76,7 @@ function ColumnFiles({ ns, cellsFor, hot = () => '', runs = false, ver, extraHea
           const cells = cellsFor(col)
           const vals = cells.map((c) => c.v)
           const nRuns = runsOf(vals).length
+          const tight = nRuns <= new Set(vals).size // as few runs as distinct values: fully packed
           return (
             <div key={col} className={`col-file ${hot(col, -1)}`} style={{ '--tint': TINT[col] }}>
               <div className="col-fh mono">{col}<span>.col</span></div>
@@ -92,7 +93,7 @@ function ColumnFiles({ ns, cellsFor, hot = () => '', runs = false, ver, extraHea
                   )
                 })}
               </div>
-              {runs && <div className={`col-runs mono ${nRuns <= 4 ? 'is-good' : ''}`}>{nRuns} run{nRuns === 1 ? '' : 's'}</div>}
+              {runs && <div className={`col-runs mono ${tight ? 'is-good' : ''}`}>{nRuns} run{nRuns === 1 ? '' : 's'}</div>}
             </div>
           )
         })}
@@ -128,7 +129,7 @@ function CompareView() {
     <div className="col-top col-compare">
       <RowFile compact />
       <ColumnFiles ns="cmp" cellsFor={cellsFromRows(rows)} hot={hot}
-        extraHead={q && !q.colDone ? <span className="scanning">reading 2 files<b>…</b></span> : q ? <span className="col-done mono">✓ done</span> : null} />
+        extraHead={q && !q.colDone ? <span className="scanning ch4-live">reading 2 files<b>…</b></span> : q ? <span className="col-done mono">done: 2 files read</span> : null} />
     </div>
   )
 }
@@ -208,7 +209,7 @@ function SortView() {
     <div className="col-top col-sortv">
       <ColumnFiles ns="sort" cellsFor={cellsFor} hot={hot} runs ghost={false}
         title={scr ? 'columns, each sorted on its own' : 'column files'}
-        extraHead={op?.type === 'sorting' || op?.type === 'scrambling' ? <span className="scanning">sorting<b>…</b></span> : null} />
+        extraHead={op?.type === 'sorting' || op?.type === 'scrambling' ? <span className="scanning ch4-live">sorting<b>…</b></span> : null} />
       <AnimatePresence>
         {probe && (
           <motion.div className="col-probe" initial={{ opacity: 0, y: 12, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }}>
@@ -230,9 +231,9 @@ function WriteView() {
   const buffer = useCols((s) => s.buffer)
   const op = useCols((s) => s.op)
   const ver = useCols((s) => s.fileVer)
-  const q = op?.type === 'wq' ? op : null
+  const q = op?.type === 'wq' || op?.type === 'wqDone' ? op : null
   const hot = (col, i) => {
-    if (i === -1) return op?.type === 'flushed' ? 'is-fresh' : ''
+    if (i === -1) return op?.type === 'flushed' ? 'is-fresh' : q ? (QUERY_COLS.includes(col) ? 'is-used' : '') : ''
     if (!q || !QUERY_COLS.includes(col)) return ''
     if (q.part === 'disk' && i === q.ci) return 'is-beam'
     if (i < q.ci) return 'is-read' + (col === 'product' && rows[i].product === 'kiwi' ? ' is-hit' : '')
@@ -245,7 +246,7 @@ function WriteView() {
         <div className="col-buf-body">
           {buffer.length === 0 && <div className="col-buf-empty mono">empty: new rows land here first</div>}
           {buffer.map((r, bi) => (
-            <motion.div key={r.uid} className={`col-strip is-buf ${op?.type === 'put' && op.uid === r.uid ? 'is-new' : ''} ${q?.part === 'mem' && q.bi === bi ? 'is-beam' : ''} ${q?.part === 'mem' && q.bi >= bi && r.product === 'kiwi' ? 'is-hit' : ''}`}
+            <motion.div key={r.uid} className={`col-strip is-buf ${op?.type === 'put' && op.uid === r.uid ? 'is-new' : ''} ${q?.part === 'mem' && q.bi === bi ? 'is-beam' : ''} ${(q?.part === 'mem' && q.bi >= bi) || q?.part === 'done' ? (r.product === 'kiwi' ? 'is-hit' : 'is-read') : ''}`}
               initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }}>
               {COLS.map((col) => (
                 <motion.span key={col} layoutId={`w-${r.uid}-${col}`} layout transition={spring} className="col-sc" style={{ '--tint': TINT[col] }}>{fmtV(col, r[col])}</motion.span>
@@ -283,29 +284,33 @@ function AndView() {
     <div className="col-top">
       <div className="panel col-and">
         <div className="panel-h">
-          <span className="chip chip-cyan">CPU</span><span className="panel-t">bitwise AND, 4 bits per instruction</span>
+          <span className="panel-t">bitwise AND, 4 bits per instruction</span>
           <span className="panel-sub">bit i in every bitmap = row i</span>
         </div>
         <div className="col-and-body">
+          {/* every cell has an explicit grid slot, so the moving lane can't reflow the bits */}
           <div className="col-and-grid" style={{ '--n': rows.length }}>
-            <span className="col-and-l" />
-            {rows.map((_, i) => <b key={i} className="col-and-i mono">{i}</b>)}
-            {lines.map((ln) => (
-              <FragmentRow key={ln.l} label={ln.l} bits={ln.bits} cls={ln.cls} />
+            <span className="col-and-l" style={{ gridRow: 1, gridColumn: 1 }} />
+            {rows.map((_, i) => <b key={i} className="col-and-i mono" style={{ gridRow: 1, gridColumn: i + 2 }}>{i}</b>)}
+            {lines.map((ln, li) => (
+              <FragmentRow key={ln.l} label={ln.l} bits={ln.bits} cls={ln.cls} row={li + 2} />
             ))}
-            <span className="col-and-l col-and-op mono">AND</span>
-            {rows.map((_, i) => <span key={i} className="col-and-gap" />)}
-            <span className="col-and-l mono is-r">result</span>
+            <span className="col-and-l col-and-op mono" style={{ gridRow: 4, gridColumn: 1 }}>AND</span>
+            <span className="col-and-l mono is-r" style={{ gridRow: 5, gridColumn: 1 }}>result</span>
             {rows.map((_, i) => {
               const shown = Math.floor(i / 4) <= chunk
               const v = a[i] & b[i]
               return (
-                <motion.span key={i} className={`col-bit col-and-bit ${shown ? (v ? 'is-1 is-res' : 'is-0') : 'is-empty'}`}
+                <motion.span key={i} className={`col-bit col-and-bit ${shown ? (v ? 'is-1 is-res' : 'is-0') : 'is-empty'}`} style={{ gridRow: 5, gridColumn: i + 2 }}
                   initial={false} animate={shown && v ? { scale: [0.4, 1.25, 1] } : { scale: 1 }} transition={{ duration: 0.45 }}>
                   {shown ? v : ''}
                 </motion.span>
               )
             })}
+            {Array.from({ length: Math.ceil(rows.length / 4) }, (_, g) => (
+              <span key={'ins' + g} className={`col-and-ins mono ${chunk === g && op?.type === 'and' ? 'is-on' : ''}`}
+                style={{ gridRow: 6, gridColumn: `${g * 4 + 2} / span ${Math.min(4, rows.length - g * 4)}` }}>1 instruction</span>
+            ))}
             {op?.type === 'and' && (
               <motion.div className="col-lane" layout transition={spring}
                 style={{ gridRow: '2 / 6', gridColumn: `${op.chunk * 4 + 2} / span ${Math.min(4, rows.length - op.chunk * 4)}` }} />
@@ -321,11 +326,11 @@ function AndView() {
   )
 }
 
-function FragmentRow({ label, bits, cls }) {
+function FragmentRow({ label, bits, cls, row }) {
   return (
     <>
-      <span className={`col-and-l mono ${cls}`}>{label}</span>
-      {bits.map((v, i) => <span key={i} className={`col-bit col-and-bit ${v ? 'is-1' : 'is-0'} ${cls}`}>{v}</span>)}
+      <span className={`col-and-l mono ${cls}`} style={{ gridRow: row, gridColumn: 1 }}>{label}</span>
+      {bits.map((v, i) => <span key={i} className={`col-bit col-and-bit ${v ? 'is-1' : 'is-0'} ${cls}`} style={{ gridRow: row, gridColumn: i + 2 }}>{v}</span>)}
     </>
   )
 }
@@ -464,12 +469,12 @@ function Meters({ mode }) {
     )
   }
   // cube
-  const scanned = op?.type === 'cube' ? op.i + 1 : st.cube ? rows.length : 0
+  const scanned = op?.type === 'cube' ? op.i + 1 : st.cube ? rows.length : null
   return (
     <div className="meters">
-      <M l="rows scanned to build" n={scanned} s="paid once, at write time" cls={scanned ? 'is-warn' : ''} />
+      <M l="rows scanned to build" n={scanned ?? '—'} s={scanned == null ? 'not built yet' : 'paid once, at write time'} cls={scanned ? 'is-warn' : ''} />
       <M l="cells stored" n={DATES.length * PRODUCTS.length} small="+ totals" s="each new sale must update one" />
-      <M l="last query scanned" n={st.cubeReads ? 0 : '—'} small={st.cubeReads ? 'rows' : ''} s={st.cubeReads ? 'read 1 precomputed total' : 'try a lookup'} cls={st.cubeReads ? 'is-fast' : ''} />
+      <M l="last query scanned" n={st.cubeReads ? 0 : '—'} small={st.cubeReads ? 'rows' : ''} s={st.cubeReads ? 'read 1 precomputed total' : 'no lookups yet'} cls={st.cubeReads ? 'is-fast' : ''} />
     </div>
   )
 }

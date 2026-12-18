@@ -40,7 +40,15 @@ const initial = () => ({
   busy: false,
   term: [],
   writes: 0, reads: 0, wiped: 0, rebuilds: 0, staleMax: 0, recoverTried: false,
+  focus: null,         // the copy being introduced
+  met: [],             // copies the learner has looked at
 })
+
+const MEET = {
+  cache: ['show cache', 'cache: popular items only (3 of 6) · a fast copy, so common reads never touch the source'],
+  index: ['show search index', 'search index: word → product ids · finds "desk" without reading every row'],
+  stats: ['show analytics', 'analytics: count, average and top price · worked out ahead of time, not per question'],
+}
 
 let pulseKey = 1
 
@@ -58,6 +66,16 @@ export const useDerived = create((set, get) => ({
   ...initial(),
 
   reset: () => set(initial()),
+  settle: () => { if (!get().busy) set({ focus: null }) },
+
+  /* introduce one derived store */
+  meet: (which) => {
+    set((s) => ({ focus: which, met: s.met.includes(which) ? s.met : [...s.met, which] }))
+    get().pushTerm(...MEET[which])
+  },
+
+  /* a command that needs something done first: say so, and change nothing */
+  notYet: (cmd, msg) => { get().pushTerm(cmd, `not yet: ${msg}`, 'hint'); return false },
   pushTerm: (cmd, out, tone = 'ok') => set((s) => ({ term: [...s.term.slice(-5), { id: Math.random(), cmd, out, tone }] })),
 
   pulse: (to) => {
@@ -160,7 +178,8 @@ export const useDerived = create((set, get) => ({
   },
 
   recover: async () => {
-    if (get().busy || !get().lost.source) return
+    if (get().busy) return
+    if (!get().lost.source) return get().notYet('rebuild source --from cache,index,stats', 'the system of record is still here; drop it first')
     set({ busy: true })
     const s = get()
     // the cache kept whole rows, but only for hot items

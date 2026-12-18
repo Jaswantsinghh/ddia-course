@@ -27,7 +27,8 @@ const initial = () => ({
   powerOut: false,      // the shared power strip under both load balancers is off
   powerFound: false, powerFixed: false, chaosOkAfterFix: 0, chaosKillsAfterFix: 0, chaosBadAfterFix: 0,
   doubleLoss: false,
-  rollout: 'none',      // none | everywhere | canary | caught | rolledback
+  rollout: 'none',      // none | everywhere | canary | checking | caught | rolledback
+  rolloutErrors: { everywhere: null, canary: null }, // failed requests caused by each kind of push
   everywhereBroke: false,
   canaryCaught: false,
   caughtNote: false,   // shown on stage for a few seconds after the canary check fires
@@ -44,6 +45,7 @@ const label = (id) => (id.startsWith('lb') ? `load balancer ${id}` : id.startsWi
 export const useFaults = create((set, get) => ({
   ...initial(),
   reset: () => { chaosGen++; set(initial()) },
+  settle: () => set({ caughtNote: false }),
   pushTerm: (cmd, out, tone = 'ok') => set((s) => ({ term: [...s.term.slice(-5), { id: Math.random(), cmd, out, tone }] })),
 
   start: () => {
@@ -62,7 +64,12 @@ export const useFaults = create((set, get) => ({
     if (!lbsUp.length) { status = 'fail'; at = 'lb' }
     else if (!appsUp.length) { status = 'fail'; at = 'app' }
     else {
-      const a = appsUp[Math.floor(Math.random() * appsUp.length)]
+      // a canary gets only a small slice of traffic; once its check fires it is drained (no traffic)
+      const pick = (list) => list[Math.floor(Math.random() * list.length)]
+      const good = appsUp.filter((x) => !x.bad), bad = appsUp.filter((x) => x.bad)
+      const a = s.rollout === 'checking' && good.length ? pick(good)
+        : s.rollout === 'canary' && bad.length && good.length ? (Math.random() < 0.15 ? pick(bad) : pick(good))
+        : pick(appsUp)
       app = a.id
       if (a.bad) { status = 'fail'; at = 'app' }
       else {
@@ -93,6 +100,8 @@ export const useFaults = create((set, get) => ({
       chaosBad: x.chaos && status !== 'ok' ? x.chaosBad + 1 : x.chaosBad,
       doubleLoss: x.doubleLoss || (status === 'fail' && at === 'disk'),
       everywhereBroke: x.everywhereBroke || (x.rollout === 'everywhere' && status === 'fail' && at === 'app'),
+      rolloutErrors: (x.rollout === 'everywhere' || x.rollout === 'canary') && status === 'fail' && at === 'app'
+        ? { ...x.rolloutErrors, [x.rollout]: (x.rolloutErrors[x.rollout] || 0) + 1 } : x.rolloutErrors,
     }))
     setTimeout(() => set((x) => ({ packets: x.packets.filter((p) => p.key !== key) })), 1200)
     // the canary check: a freshly configured server that keeps erroring stops the rollout
@@ -108,7 +117,10 @@ export const useFaults = create((set, get) => ({
   },
   crash: (id) => get().setUp(id, false),
   repair: (id) => get().setUp(id, true),
-  repairAll: () => {
+  // fresh: a step opening with everything repaired also starts a new success window, so the lamp
+  // doesn't carry a red verdict from the previous step
+  repairAll: (opts = {}) => {
+    if (opts.fresh) set({ recent: [], failing: false, packets: [] })
     set((s) => ({ powerOut: false, lbs: s.lbs.map((p) => ({ ...p, up: true })), apps: s.apps.map((p) => ({ ...p, up: true })), disks: s.disks.map((p) => ({ ...p, up: true })) }))
     get().pushTerm('repair everything', 'every part is running again')
   },
@@ -170,6 +182,9 @@ export const useFaults = create((set, get) => ({
   },
 
   pushConfig: (how) => {
+    if (get().rollout === 'checking') return false
+    // each rollout is judged on its own requests: start a fresh success window and error tally
+    set((s) => ({ recent: [], failing: false, rolloutErrors: { ...s.rolloutErrors, [how]: 0 } }))
     if (how === 'everywhere') {
       set((s) => ({ rollout: 'everywhere', apps: s.apps.map((a) => ({ ...a, bad: true })) }))
       get().pushTerm('push new config to all app servers', 'a1, a2, a3 restarted with the new config', 'warn')
@@ -179,12 +194,18 @@ export const useFaults = create((set, get) => ({
     }
   },
   catchCanary: () => {
-    set((s) => ({ rollout: 'caught', canaryCaught: true, caughtNote: true, apps: s.apps.map((a) => ({ ...a, bad: false })) }))
-    setTimeout(() => set({ caughtNote: false }), 5000)
-    get().pushTerm('canary check', 'a1 is returning errors · rollout stopped, a1 rolled back, a2 and a3 never changed', 'warn')
+    // the check fires: a1 stops getting traffic at once, and is rolled back a moment later
+    set({ rollout: 'checking', caughtNote: true, busy: true })
+    get().pushTerm('canary check', 'a1 is returning errors · traffic moved off a1, rolling back', 'warn')
+    setTimeout(() => {
+      set((s) => ({ rollout: 'caught', canaryCaught: true, busy: false, apps: s.apps.map((a) => ({ ...a, bad: false })) }))
+      get().pushTerm('canary check', 'rollout stopped · a1 rolled back · a2 and a3 never changed')
+      setTimeout(() => set({ caughtNote: false }), 4000)
+    }, 2500)
   },
   rollback: () => {
-    set((s) => ({ rollout: 'rolledback', apps: s.apps.map((a) => ({ ...a, bad: false })) }))
+    if (get().rollout === 'checking') return false
+    set((s) => ({ rollout: 'rolledback', recent: [], failing: false, apps: s.apps.map((a) => ({ ...a, bad: false })) }))
     get().pushTerm('roll back the config', 'all app servers back on the old config')
   },
 }))
